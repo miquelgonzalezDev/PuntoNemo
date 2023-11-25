@@ -1,8 +1,8 @@
 land = readgeotable("landareas.shp");
 
-lat0 = -30.56;
-lon0 = -150.6972;
-r = 5;
+lat0 = 41.56;
+lon0 = 5.6972;
+r = 3;
 [lat,lon] = scircle1(lat0,lon0,r);
 
 figure
@@ -11,7 +11,7 @@ hold on
 
 geoplot(land,'DisplayName', 'Land Areas');
 [xq,yq] = meshgrid(min(lat):1:max(lat),min(lon):1:max(lon));
-
+done = false;
 for i=1:size(xq,1)
     for j=1:size(xq,2)
 
@@ -20,12 +20,17 @@ for i=1:size(xq,1)
         disp(yq(i,j))
         disp("Tierra")
         j
-        
+        done = true; 
+
     end
-
-    end    
+    
+    if done == true
+        break;
+    end
+    end
+if done == true
+   break;
 end
-
-
+end
 
 
