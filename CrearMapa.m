@@ -10,4 +10,6 @@ geoplot(lat, lon, 'LineWidth', 2, 'DisplayName', 'Circular Region');
 hold on
 
 geoplot(land,'DisplayName', 'Land Areas');
+<<<<<<< HEAD
 legend('show');
+

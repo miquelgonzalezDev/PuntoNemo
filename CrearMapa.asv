@@ -1,9 +1,0 @@
-land = readgeotable("landareas.shp");
-figure
-geobasemap land
-lat0 = 45.4215;
-lon0 = -75.6972;
-r = 20;
-[lat,lon] = scircle1(lat0,lon0,r);
-geoplot(lat,lon,"LineWidth",2)
-geoplot(land)
