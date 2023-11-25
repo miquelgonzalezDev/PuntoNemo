@@ -149,7 +149,9 @@ end
 
 if UseWorldCoast
     step = round(100-quality)+1; 
-    c = load('coast'); % requires mapping toolbox. 
+    dum = load('coastlines'); % requires mapping toolbox.
+    c.lat=dum.coastlat;
+    c.long=dum.coastlon; % requires mapping toolbox. 
 else
     step = 1; 
     s = shaperead('landareas.shp'); % requires mapping toolbox. 
