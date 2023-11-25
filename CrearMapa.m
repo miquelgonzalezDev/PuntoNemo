@@ -1,3 +1,13 @@
 land = readgeotable("landareas.shp");
+
+lat0 = 45.4215;
+lon0 = -75.6972;
+r = 4;
+[lat,lon] = scircle1(lat0,lon0,r);
+
 figure
-geoplot(land)
+geoplot(lat, lon, 'LineWidth', 2, 'DisplayName', 'Circular Region');
+hold on
+
+geoplot(land,'DisplayName', 'Land Areas');
+legend('show');
