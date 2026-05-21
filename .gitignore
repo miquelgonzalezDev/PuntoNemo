@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+
+# Texturas descargadas (se generan con scripts/download_textures.py)
+frontend/public/textures/*.jpg
+frontend/public/textures/*.png
+!frontend/public/textures/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Datos en caché del proyecto MATLAB
+OGPRJECT/data/cached_coast.mat
+OGPRJECT/data/*.json
