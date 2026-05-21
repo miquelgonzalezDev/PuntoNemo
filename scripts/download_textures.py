@@ -59,6 +59,11 @@ CATALOG: list[Texture] = [
             'https://commons.wikimedia.org/wiki/Special:FilePath/'
             'Pluto-01_Stern_03_Pluto_Color_TXT.jpg?width=2048',
             'luma', 110),
+    Texture('titan',
+            # Mapa cilíndrico oficial de Titán (Cassini ISS, abril 2011)
+            'https://commons.wikimedia.org/wiki/Special:FilePath/'
+            'Map%20of%20Titan%20-%20April%202011.jpg?width=2048',
+            'luma', 70),  # umbral bajo: lagos de metano = MUY oscuros
 ]
 
 

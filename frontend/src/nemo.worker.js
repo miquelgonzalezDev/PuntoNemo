@@ -1,143 +1,161 @@
-// Web Worker: calcula el Punto Nemo a partir de una máscara mar/tierra.
+// Web Worker: calcula el Punto Nemo a partir de una máscara mar/tierra,
+// con ritmo deliberadamente "humano" para que la animación 3D pueda
+// renderizar los anillos expansivos sin atropellarse.
 //
-// Convención de la máscara: pixeles blancos (brillo > umbral) = tierra,
-// pixeles negros = océano. Recibe la máscara como ImageData (rgba) y un radio
-// de planeta en km. Reporta:
+// Convención (compatible con el resto del proyecto):
+//   - Píxel BLANCO (brillo > umbral) = TIERRA (obstáculo)
+//   - Píxel NEGRO  (brillo < umbral) = ÁREA DE BÚSQUEDA (océano / equivalente)
 //
+// El Punto Nemo es el centro del círculo más grande que cabe en la zona
+// negra sin tocar ningún píxel blanco — sobre la superficie esférica.
+//
+// Mensajes salientes:
 //   { type: 'phase',    phase: 'extract'|'scan'|'refine' }
-//   { type: 'progress', pct: 0..1, current: {lat,lon}, best: {lat,lon,d} }
-//   { type: 'best',     pct, current, best }            // cuando mejora el best
+//   { type: 'progress', pct, current: {lat,lon}, best: {lat,lon,d} }
+//   { type: 'best',     pct, current, best }   ← cuando mejora el best
 //   { type: 'done',     best }
-//
-// El algoritmo:
-//   1. Extrae centroides de píxeles de océano y de tierra → coordenadas
-//      esféricas y vectores unitarios 3D.
-//   2. Para cada candidato oceánico, busca la distancia mínima a tierra
-//      (producto punto contra todos los puntos de tierra). Con early-exit
-//      cuando la distancia actual no puede mejorar el best.
-//   3. Refinamiento sub-pixel iterativo en torno al mejor candidato
-//      (golden-section style).
+//   { type: 'error',    message }
+
+const BATCH_DELAY_MS = 60;   // pausa deliberada entre lotes (animación)
+const BATCH_COUNT    = 60;   // ~60 lotes totales (≈ 4 s de cálculo visible)
 
 self.onmessage = async (e) => {
-  if (e.data && e.data.type === 'start') {
-    try {
-      runNemo(e.data);
-    } catch (err) {
-      self.postMessage({ type: 'error', message: err.message });
-    }
+  if (!e.data || e.data.type !== 'start') return;
+  try {
+    await runNemo(e.data);
+  } catch (err) {
+    self.postMessage({ type: 'error', message: err.message });
   }
 };
 
-function runNemo({ maskData, width, height, radiusKm, threshold = 128, oceanIsBlack = true }) {
-  // === 1. Extraer puntos ===
+async function runNemo({
+  maskData, width, height, radiusKm,
+  threshold = 128, oceanIsBlack = true,
+}) {
+  // === Fase 1: extracción de puntos ===
   self.postMessage({ type: 'phase', phase: 'extract' });
 
-  // Centroide de cada pixel: lat=90 - (y+0.5)/H *180; lon=(x+0.5)/W*360 - 180
-  const landX = [], landY = [], landZ = [];
-  const oceanLat = [], oceanLon = [], oceanX = [], oceanY = [], oceanZ = [];
-
+  const land = [];
+  const ocean = [];
   for (let y = 0; y < height; y++) {
-    const lat = 90 - ((y + 0.5) * 180) / height;
-    const cosLat = Math.cos((lat * Math.PI) / 180);
-    const sinLat = Math.sin((lat * Math.PI) / 180);
+    const lat   = 90 - ((y + 0.5) * 180) / height;
+    const cosL  = Math.cos((lat * Math.PI) / 180);
+    const sinL  = Math.sin((lat * Math.PI) / 180);
     for (let x = 0; x < width; x++) {
       const lon = ((x + 0.5) * 360) / width - 180;
       const idx = (y * width + x) * 4;
-      const brightness = maskData[idx]; // canal R
-      const isLand = oceanIsBlack ? brightness > threshold : brightness < threshold;
+      const r = maskData[idx];
+      const isLand = oceanIsBlack ? r > threshold : r < threshold;
       const lamR = (lon * Math.PI) / 180;
-      const vx = cosLat * Math.cos(lamR);
-      const vy = cosLat * Math.sin(lamR);
-      const vz = sinLat;
+      const vx = cosL * Math.cos(lamR);
+      const vy = cosL * Math.sin(lamR);
+      const vz = sinL;
       if (isLand) {
-        landX.push(vx); landY.push(vy); landZ.push(vz);
+        land.push(vx, vy, vz);
       } else {
-        oceanLat.push(lat); oceanLon.push(lon);
-        oceanX.push(vx);    oceanY.push(vy);   oceanZ.push(vz);
+        ocean.push({ lat, lon, vx, vy, vz });
       }
     }
   }
 
-  const nLand  = landX.length;
-  const nOcean = oceanX.length;
-
-  if (nLand === 0) {
+  if (land.length === 0) {
     self.postMessage({
       type: 'done',
-      best: { lat: 0, lon: 0, d: Math.PI * radiusKm, note: 'No hay tierra firme' },
+      best: { lat: 0, lon: 0, d: Math.PI * radiusKm, note: 'Sin tierra' },
     });
     return;
   }
-  if (nOcean === 0) {
+  if (ocean.length === 0) {
     self.postMessage({
       type: 'done',
-      best: { lat: 0, lon: 0, d: 0, note: 'No hay océano' },
+      best: { lat: 0, lon: 0, d: 0, note: 'Sin océano' },
     });
     return;
   }
 
-  // Pasamos a TypedArray para velocidad
-  const LX = Float32Array.from(landX);
-  const LY = Float32Array.from(landY);
-  const LZ = Float32Array.from(landZ);
+  const LX = new Float32Array(land.length / 3);
+  const LY = new Float32Array(land.length / 3);
+  const LZ = new Float32Array(land.length / 3);
+  for (let i = 0; i < LX.length; i++) {
+    LX[i] = land[i * 3];
+    LY[i] = land[i * 3 + 1];
+    LZ[i] = land[i * 3 + 2];
+  }
 
-  // === 2. Búsqueda principal sobre todos los oceanos ===
+  // Mezclamos los oceanos en orden aleatorio para que los anillos
+  // aparezcan repartidos por toda la esfera, no en barrido horizontal.
+  shuffle(ocean);
+
+  const nLand  = LX.length;
+  const nOcean = ocean.length;
+
+  // === Fase 2: escaneo principal ===
   self.postMessage({ type: 'phase', phase: 'scan' });
 
   let best = { lat: 0, lon: 0, d: 0 };
-  const REPORT_EVERY = Math.max(10, Math.floor(nOcean / 200)); // ~200 updates totales
+  const batchSize = Math.max(20, Math.ceil(nOcean / BATCH_COUNT));
 
-  for (let i = 0; i < nOcean; i++) {
-    const px = oceanX[i], py = oceanY[i], pz = oceanZ[i];
-    const dotThreshold = best.d > 0 ? Math.cos(best.d / radiusKm) : 1.0;
+  for (let batchStart = 0; batchStart < nOcean; batchStart += batchSize) {
+    const batchEnd = Math.min(batchStart + batchSize, nOcean);
 
-    let maxDot = -1;
-    for (let j = 0; j < nLand; j++) {
-      const dot = px * LX[j] + py * LY[j] + pz * LZ[j];
-      if (dot > maxDot) {
-        maxDot = dot;
-        // Early exit: no podemos mejorar el best
-        if (maxDot >= dotThreshold) break;
+    // Muestra de candidatos del lote para animación (4 por lote)
+    const samples = [];
+
+    for (let i = batchStart; i < batchEnd; i++) {
+      const p = ocean[i];
+      const dotThreshold = best.d > 0 ? Math.cos(best.d / radiusKm) : 1.0;
+
+      let maxDot = -1;
+      for (let j = 0; j < nLand; j++) {
+        const dot = p.vx * LX[j] + p.vy * LY[j] + p.vz * LZ[j];
+        if (dot > maxDot) {
+          maxDot = dot;
+          if (maxDot >= dotThreshold) break;  // early exit
+        }
+      }
+
+      if (maxDot < dotThreshold) {
+        const d = radiusKm * Math.acos(Math.max(-1, Math.min(1, maxDot)));
+        if (d > best.d) {
+          best = { lat: p.lat, lon: p.lon, d };
+          self.postMessage({
+            type: 'best',
+            pct: i / nOcean,
+            current: { lat: p.lat, lon: p.lon },
+            best,
+          });
+        }
+      }
+
+      // Tomamos hasta 4 muestras aleatorias por lote para animación
+      if (samples.length < 4 && Math.random() < 4 / (batchEnd - batchStart)) {
+        samples.push({ lat: p.lat, lon: p.lon });
       }
     }
 
-    if (maxDot < dotThreshold) {
-      const d = radiusKm * Math.acos(Math.max(-1, Math.min(1, maxDot)));
-      if (d > best.d) {
-        best = { lat: oceanLat[i], lon: oceanLon[i], d };
-        self.postMessage({
-          type: 'best',
-          pct: i / nOcean,
-          current: { lat: oceanLat[i], lon: oceanLon[i] },
-          best,
-        });
-      }
-    }
+    // Reporte de progreso + muestras de "current"
+    self.postMessage({
+      type: 'progress',
+      pct: batchEnd / nOcean,
+      current: samples[samples.length - 1] || { lat: ocean[batchEnd - 1].lat, lon: ocean[batchEnd - 1].lon },
+      best,
+      samples,
+    });
 
-    if (i % REPORT_EVERY === 0) {
-      self.postMessage({
-        type: 'progress',
-        pct: i / nOcean,
-        current: { lat: oceanLat[i], lon: oceanLon[i] },
-        best,
-      });
-    }
+    // RALENTIZACIÓN DELIBERADA: deja respirar al hilo principal
+    await sleep(BATCH_DELAY_MS);
   }
 
-  // === 3. Refinamiento sub-pixel ===
+  // === Fase 3: refinamiento sub-pixel ===
   self.postMessage({ type: 'phase', phase: 'refine' });
-  best = refineSubPixel(best, LX, LY, LZ, radiusKm);
+  best = await refineSubPixel(best, LX, LY, LZ, radiusKm);
 
   self.postMessage({ type: 'done', best });
 }
 
-/**
- * Refinamiento sub-pixel alrededor del mejor candidato.
- * Hace 4 niveles de grid local 11x11, dividiendo el paso por 4 cada nivel.
- */
-function refineSubPixel(seed, LX, LY, LZ, radiusKm) {
+async function refineSubPixel(seed, LX, LY, LZ, radiusKm) {
   let { lat, lon, d } = seed;
-  let halfWindow = 2.0; // grados
+  let halfWindow = 2.0;
   let step = halfWindow / 5;
 
   for (let it = 0; it < 4; it++) {
@@ -164,15 +182,24 @@ function refineSubPixel(seed, LX, LY, LZ, radiusKm) {
     lat = bestLocal.lat; lon = bestLocal.lon; d = bestLocal.d;
     self.postMessage({
       type: 'best',
-      pct: 0.95 + 0.01 * (it + 1),
+      pct: 0.95 + 0.012 * (it + 1),
       current: { lat, lon },
       best: { lat, lon, d },
     });
     halfWindow = step * 2;
     step = step / 4;
+    await sleep(120);   // pausa entre niveles de refinamiento
   }
   return { lat, lon, d };
 }
 
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 function wrap180(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
