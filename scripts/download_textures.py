@@ -60,10 +60,13 @@ CATALOG: list[Texture] = [
             'Pluto-01_Stern_03_Pluto_Color_TXT.jpg?width=2048',
             'luma', 110),
     Texture('titan',
-            # Mapa cilíndrico oficial de Titán (Cassini ISS, abril 2011)
+            # Mapa global cilíndrico Cassini ISS junio 2015 (PIA19658).
+            # La máscara real la genera scripts/build_titan_mask.py con
+            # coordenadas conocidas de los mares; aquí la 'luma' se ignora
+            # porque sobreescribimos titan_mask.png después.
             'https://commons.wikimedia.org/wiki/Special:FilePath/'
-            'Map%20of%20Titan%20-%20April%202011.jpg?width=2048',
-            'luma', 70),  # umbral bajo: lagos de metano = MUY oscuros
+            'PIA19658-SaturnMoon-TitanGlobalMap-June2015.jpg?width=2048',
+            'luma', 70),
 ]
 
 
@@ -138,7 +141,12 @@ def main() -> None:
 
         downloaded = download(tex.url, texture_path, force=args.force)
 
-        if args.force or downloaded or not mask_path.exists():
+        # Tierra y Titán usan máscaras especiales (vector / sintética).
+        # No las regeneramos por brillo — sólo descargamos la textura.
+        if tex.planet_id in ('earth', 'titan'):
+            print(f'  [keep ] máscara de {tex.planet_id} se genera con '
+                  f'scripts/build_{tex.planet_id}_mask.py')
+        elif args.force or downloaded or not mask_path.exists():
             generate_mask(texture_path, mask_path, tex.mask_method, tex.threshold)
         else:
             print(f'  [skip ] {mask_path.name} ya existe')
