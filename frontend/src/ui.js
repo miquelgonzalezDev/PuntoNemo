@@ -1,5 +1,5 @@
-// Bindings DOM: panel principal, métricas, dropdown, búsqueda de exoplanetas.
-// Solo manipula el DOM; toda la lógica de cálculo va en main.js.
+// Bindings DOM: panel principal, métricas, dropdown, búsqueda exoplanetas,
+// disclaimer dismissible. Solo manipula DOM — la lógica vive en main.js.
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,7 +17,20 @@ export function setupUI({
   const exoField      = $('exo-search-field');
   const exoInput      = $('exo-search-input');
   const exoResultsEl  = $('exo-search-results');
+  const disclaimer    = $('disclaimer');
+  const dismissBtn    = $('disclaimer-close');
 
+  // -- Disclaimer dismissible (persistente en localStorage) --
+  const DISMISS_KEY = 'nemo:disclaimer:hidden';
+  if (localStorage.getItem(DISMISS_KEY) === '1') {
+    disclaimer?.classList.add('hidden');
+  }
+  dismissBtn?.addEventListener('click', () => {
+    disclaimer?.classList.add('hidden');
+    localStorage.setItem(DISMISS_KEY, '1');
+  });
+
+  // -- Cambio de planeta --
   select.addEventListener('change', () => {
     const v = select.value;
     customField.hidden = v !== '__custom__';
@@ -35,15 +48,12 @@ export function setupUI({
     if (onCalculate) onCalculate();
   });
 
-  // Debounced exoplanet search
+  // -- Búsqueda exoplanetas con debounce --
   let exoTimer = null;
   exoInput.addEventListener('input', () => {
     clearTimeout(exoTimer);
     const q = exoInput.value.trim();
-    if (q.length < 2) {
-      exoResultsEl.innerHTML = '';
-      return;
-    }
+    if (q.length < 2) { exoResultsEl.innerHTML = ''; return; }
     exoTimer = setTimeout(async () => {
       try {
         exoResultsEl.innerHTML = '<li class="exo-meta">Buscando…</li>';
@@ -61,16 +71,15 @@ export function setupUI({
       for (const p of planets) {
         const o = document.createElement('option');
         o.value = p.id;
-        o.textContent = `${p.displayName || p.name} (R=${p.radiusKm} km)`;
+        o.textContent = `${p.displayName || p.name}`;
         select.appendChild(o);
       }
-      // Opciones especiales
       const sep = document.createElement('option');
       sep.disabled = true; sep.textContent = '──────';
       select.appendChild(sep);
       const opCustom = document.createElement('option');
       opCustom.value = '__custom__';
-      opCustom.textContent = 'Planeta personalizado (PNG)';
+      opCustom.textContent = 'Exoplaneta personalizado (PNG)';
       select.appendChild(opCustom);
       const opExo = document.createElement('option');
       opExo.value = '__exoplanet__';
@@ -82,7 +91,7 @@ export function setupUI({
       if (planetId) select.value = planetId;
     },
 
-    setSubtitle: (txt) => {
+    setPlanetSubtitle: (txt) => {
       const el = $('planet-subtitle');
       if (el) el.textContent = txt;
     },
@@ -105,7 +114,7 @@ export function setupUI({
 
     setCalculating: (on) => {
       calcBtn.disabled = on;
-      calcBtn.textContent = on ? 'Calculando…' : 'Calcular Punto Nemo';
+      calcBtn.textContent = on ? 'Calculando…' : 'Iniciar Búsqueda';
     },
 
     showResult: (result) => {
@@ -151,7 +160,7 @@ function formatLon(lon) {
 function phaseLabel(phase, pct) {
   switch (phase) {
     case 'extract': return 'Extrayendo costas…';
-    case 'scan':    return `Escaneando océano (${(pct * 100).toFixed(1)}%)`;
+    case 'scan':    return `Escaneando (${(pct * 100).toFixed(1)}%)`;
     case 'refine':  return 'Refinando sub-pixel…';
     case 'done':    return 'Listo.';
     case 'idle':    return 'Listo para calcular.';

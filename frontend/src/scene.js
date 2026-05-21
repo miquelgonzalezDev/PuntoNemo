@@ -1,16 +1,19 @@
-// Escena Three.js: planeta giratorio + marcadores Punto Nemo + cámara animada.
+// Escena Three.js: planeta + OrbitControls + ring pool expansivo + pilar de luz final.
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-const PLANET_DISPLAY_RADIUS = 1.0;       // unidades de mundo
-const CAMERA_DIST_IDLE      = 2.8;
-const CAMERA_DIST_FOCUSED   = 2.0;
+const PLANET_DISPLAY_RADIUS = 1.0;
+const CAMERA_DIST_IDLE      = 3.0;
+const CAMERA_DIST_FOCUSED   = 2.3;
+
+const RING_POOL_SIZE = 32;
 
 export function createScene(canvas) {
-  // --- Renderer / scene / camera --------------------------------------
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  // ---- Renderer / scene / camera ----
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0x03060c, 1);
+  renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -20,105 +23,149 @@ export function createScene(canvas) {
   const camera = new THREE.PerspectiveCamera(
     45, window.innerWidth / window.innerHeight, 0.01, 200
   );
-  camera.position.set(0, 0.4, CAMERA_DIST_IDLE);
+  camera.position.set(0, 0.5, CAMERA_DIST_IDLE);
 
-  // Luces
-  const sun = new THREE.DirectionalLight(0xfff2dd, 1.6);
+  // ---- OrbitControls (clic + arrastrar para rotar libremente) ----
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.rotateSpeed   = 0.6;
+  controls.minDistance   = 1.3;
+  controls.maxDistance   = 12;
+  controls.enablePan     = false;
+  controls.autoRotate    = true;
+  controls.autoRotateSpeed = 0.35;
+
+  // ---- Luces ----
+  const sun = new THREE.DirectionalLight(0xfff2dd, 1.8);
   sun.position.set(4, 2, 5);
   scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x2a3850, 0.6));
+  scene.add(new THREE.AmbientLight(0x2a3850, 0.55));
 
-  // --- Grupos jerárquicos --------------------------------------------
-  // planetGroup gira sobre sí mismo; markersGroup va anclado al planeta
-  // así que los marcadores rotan con él.
-  const planetGroup  = new THREE.Group();
+  // ---- Grupos jerárquicos ----
+  const planetGroup  = new THREE.Group();   // contiene el planeta y los markers
   const markersGroup = new THREE.Group();
   planetGroup.add(markersGroup);
   scene.add(planetGroup);
 
-  // Estado mutable
   let planetMesh = null;
-  let currentPlanetData = null;
-  let isCalculating = false;
-  let finalRevealed = false;
 
-  // --- Marcadores -----------------------------------------------------
-  // "current": pequeño punto que parpadea en el punto que está evaluando el worker
-  const currentMarker = makeDotMarker(0x66aaff, 0.012);
-  currentMarker.visible = false;
-  markersGroup.add(currentMarker);
+  // ---- Ring pool (anillos expansivos para cada evaluación) ----
+  const rings = [];
+  for (let i = 0; i < RING_POOL_SIZE; i++) {
+    const geom = new THREE.RingGeometry(0.008, 0.018, 28);
+    const mat  = new THREE.MeshBasicMaterial({
+      color: 0x66aaff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.userData = { active: false, age: 0, life: 1.0, startScale: 1, maxScale: 4 };
+    mesh.visible = false;
+    markersGroup.add(mesh);
+    rings.push(mesh);
+  }
 
-  // "best": ring expansivo en el mejor candidato encontrado hasta ahora
-  const bestMarker = makeBestMarker();
-  bestMarker.visible = false;
-  markersGroup.add(bestMarker);
+  // ---- Marcador "best so far" (anillo dorado que sigue al mejor) ----
+  const bestRingGeom = new THREE.RingGeometry(0.022, 0.034, 36);
+  const bestRingMat  = new THREE.MeshBasicMaterial({
+    color: 0xffcc33, side: THREE.DoubleSide,
+    transparent: true, opacity: 0.0, depthWrite: false,
+  });
+  const bestRing = new THREE.Mesh(bestRingGeom, bestRingMat);
+  bestRing.visible = false;
+  markersGroup.add(bestRing);
 
-  // "final": esfera luminosa pulsante + cono apuntando hacia afuera + círculo en superficie
+  // ---- Marcador final (pilar de luz + esfera + glow) ----
   const finalMarker = makeFinalMarker();
   finalMarker.group.visible = false;
   markersGroup.add(finalMarker.group);
 
-  // --- Animación ------------------------------------------------------
+  // ---- Círculo del área vacía ----
+  let emptyCircleLine = null;
+
+  // ---- Estado de la cámara seguir-mejor ----
+  let followLatLon = null;          // {lat, lon} o null
+  let userIsDragging = false;
+  controls.addEventListener('start', () => { userIsDragging = true; });
+  controls.addEventListener('end',   () => { userIsDragging = false; });
+
+  // ---- Loop principal ----
   const clock = new THREE.Clock();
-  // Target de cámara: vector unitario al que apuntar (se interpola)
-  let cameraFocusTarget = new THREE.Vector3(0, 0.4, CAMERA_DIST_IDLE);
-  let cameraFollowVec   = null;   // si no es null, la cámara orbita siguiendo este vector
-  let autoRotate = true;
-  let rotationSpeed = 0.05;       // rad/s
 
   function tick() {
     const dt = Math.min(clock.getDelta(), 0.05);
     const t  = clock.elapsedTime;
 
-    // Rotación del planeta
-    if (autoRotate && planetMesh) {
-      planetGroup.rotation.y += rotationSpeed * dt;
+    // OrbitControls update (damping + autoRotate)
+    controls.update();
+
+    // Si hay "best" activo y el usuario NO está arrastrando, rotamos el
+    // grupo del planeta para acercar el best al frente de la cámara.
+    if (followLatLon && !userIsDragging) {
+      const v = latLonToVec3(followLatLon.lat, followLatLon.lon, 1);
+      // Ángulo (alrededor de Y) que tiene el punto en local coords
+      const angle = Math.atan2(v.x, v.z);
+      // Queremos que apunte hacia la cámara: dirección XZ desde origen a cámara
+      const camAngle = Math.atan2(camera.position.x, camera.position.z);
+      // Rotación deseada del planeta para que best -> cámara
+      const targetRot = camAngle - angle;
+      let delta = targetRot - planetGroup.rotation.y;
+      // Wrap a [-PI, PI]
+      delta = ((delta + Math.PI) % (Math.PI * 2)) - Math.PI;
+      planetGroup.rotation.y += delta * 0.04;
     }
 
-    // Pulse del marcador final
+    // Animar best ring (pulso)
+    if (bestRing.visible) {
+      bestRing.scale.setScalar(1 + 0.18 * Math.sin(t * 4));
+      bestRingMat.opacity = 0.7 + 0.25 * Math.sin(t * 3);
+    }
+
+    // Animar rings expansivos
+    for (const r of rings) {
+      if (!r.userData.active) continue;
+      r.userData.age += dt;
+      const k = r.userData.age / r.userData.life;
+      if (k >= 1) {
+        r.userData.active = false;
+        r.visible = false;
+        r.material.opacity = 0;
+        continue;
+      }
+      // Escala lineal, opacidad ease-out
+      const s = r.userData.startScale + (r.userData.maxScale - r.userData.startScale) * k;
+      r.scale.setScalar(s);
+      r.material.opacity = 0.9 * (1 - k) * (1 - k);
+    }
+
+    // Pulso del marcador final
     if (finalMarker.group.visible) {
-      const pulse = 1 + 0.18 * Math.sin(t * 3.2);
+      const pulse = 1 + 0.22 * Math.sin(t * 3.5);
       finalMarker.glow.scale.setScalar(pulse);
-      finalMarker.beam.material.opacity = 0.65 + 0.35 * Math.sin(t * 2.4);
+      finalMarker.beam.material.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);
+      finalMarker.core.rotation.y = t * 0.5;
     }
-
-    // Animación del best marker (ring expansivo)
-    if (bestMarker.visible) {
-      const k = (t % 1.2) / 1.2;
-      bestMarker.scale.setScalar(0.6 + k * 2.4);
-      bestMarker.material.opacity = 0.85 * (1 - k);
-    }
-
-    // Cámara: si hay objetivo de seguimiento, ajustamos posición orbital
-    if (cameraFollowVec) {
-      const desired = cameraFollowVec.clone()
-        .applyMatrix4(planetGroup.matrixWorld)
-        .normalize()
-        .multiplyScalar(CAMERA_DIST_FOCUSED);
-      camera.position.lerp(desired, 0.04);
-    } else {
-      camera.position.lerp(cameraFocusTarget, 0.025);
-    }
-    camera.lookAt(0, 0, 0);
 
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
 
-  // --- Resize ---------------------------------------------------------
+  // ---- Resize ----
   window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   });
 
-  // ==========================================================
+  // =========================================================================
   // API pública
-  // ==========================================================
+  // =========================================================================
 
   async function setPlanet(planetData) {
-    currentPlanetData = planetData;
     resetMarkers();
     if (planetMesh) {
       planetGroup.remove(planetMesh);
@@ -127,76 +174,94 @@ export function createScene(canvas) {
       planetMesh.material.dispose();
       planetMesh = null;
     }
-    rotationSpeed = (2 * Math.PI / ((planetData.rotationPeriodH || 24) * 3600)) * 600;
     const tex = await loadTexture(planetData.texture);
     if (tex) tex.colorSpace = THREE.SRGBColorSpace;
     const geom = new THREE.SphereGeometry(PLANET_DISPLAY_RADIUS, 96, 96);
     const mat  = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.9,
-      metalness: 0.0,
+      map: tex, roughness: 0.92, metalness: 0.0,
     });
     planetMesh = new THREE.Mesh(geom, mat);
     planetGroup.add(planetMesh);
-    // mantenemos los markers como hijos del planetGroup pero por encima del mesh
-    markersGroup.position.set(0, 0, 0);
-    autoRotate = true;
-    cameraFollowVec = null;
-    cameraFocusTarget.set(0, 0.4, CAMERA_DIST_IDLE);
+    // Reset visual state
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.35;
+    followLatLon = null;
+    planetGroup.rotation.set(0, 0, 0);
   }
 
   function beginCalculation() {
-    isCalculating = true;
-    finalRevealed = false;
-    finalMarker.group.visible = false;
-    bestMarker.visible = false;
-    currentMarker.visible = true;
-    // zoom suave hacia el planeta
-    cameraFocusTarget.set(0, 0.2, CAMERA_DIST_FOCUSED + 0.3);
-    autoRotate = false;
+    resetMarkers();
+    controls.autoRotate = false;          // dejamos al planet group el control
+    followLatLon = null;
+  }
+
+  /** Spawnea un anillo expansivo en (lat, lon). Color azul para "current",
+   *  dorado más grande para "best". */
+  function spawnRing(latLon, opts = {}) {
+    if (!latLon) return;
+    const ring = rings.find(r => !r.userData.active);
+    if (!ring) return;
+    const r = PLANET_DISPLAY_RADIUS * 1.013;
+    const pos = latLonToVec3(latLon.lat, latLon.lon, r);
+    ring.position.copy(pos);
+    ring.lookAt(0, 0, 0);
+    ring.rotateX(Math.PI / 2);
+    ring.userData.active = true;
+    ring.userData.age = 0;
+    ring.userData.life = opts.life || 1.1;
+    ring.userData.startScale = opts.startScale || 1.0;
+    ring.userData.maxScale = opts.maxScale || 5.0;
+    ring.material.color.setHex(opts.color ?? 0x66aaff);
+    ring.material.opacity = 0.9;
+    ring.scale.setScalar(ring.userData.startScale);
+    ring.visible = true;
   }
 
   function updateCurrent(latLon) {
-    if (!latLon) return;
-    const v = latLonToVec3(latLon.lat, latLon.lon, PLANET_DISPLAY_RADIUS * 1.01);
-    currentMarker.position.copy(v);
+    spawnRing(latLon, { color: 0x66aaff, life: 0.85, maxScale: 3 });
   }
 
   function updateBest(best) {
     if (!best) return;
-    const v = latLonToVec3(best.lat, best.lon, PLANET_DISPLAY_RADIUS * 1.012);
-    bestMarker.position.copy(v);
-    bestMarker.lookAt(0, 0, 0);
-    bestMarker.rotateX(Math.PI / 2);
-    bestMarker.visible = true;
-
-    // Cámara sigue al best (rota el planeta de fondo para enfocarlo)
-    cameraFollowVec = latLonToVec3(best.lat, best.lon, 1);
+    const r = PLANET_DISPLAY_RADIUS * 1.018;
+    const pos = latLonToVec3(best.lat, best.lon, r);
+    bestRing.position.copy(pos);
+    bestRing.lookAt(0, 0, 0);
+    bestRing.rotateX(Math.PI / 2);
+    bestRing.visible = true;
+    bestRingMat.opacity = 0.85;
+    // Spawn anillo dorado expansivo grande
+    spawnRing(best, { color: 0xffcc33, life: 1.4, maxScale: 7, startScale: 1.4 });
+    // La cámara/planeta seguirán este lat/lon
+    followLatLon = { lat: best.lat, lon: best.lon };
   }
 
   function revealFinal(best, planetRadiusKm) {
-    finalRevealed = true;
-    isCalculating = false;
-    currentMarker.visible = false;
-    bestMarker.visible    = false;
-    autoRotate = false;
-    cameraFollowVec = latLonToVec3(best.lat, best.lon, 1);
+    // Limpia rings y best ring
+    for (const r of rings) {
+      r.userData.active = false;
+      r.visible = false;
+    }
+    bestRing.visible = false;
 
-    // Posiciona el marcador final
-    const surface = latLonToVec3(best.lat, best.lon, PLANET_DISPLAY_RADIUS);
-    finalMarker.group.position.copy(surface);
-    // El "beam" sale en la dirección normal a la superficie
-    finalMarker.group.lookAt(0, 0, 0);
-    finalMarker.group.rotateX(Math.PI);
+    // Posiciona el pilar final: en la superficie, apuntando hacia afuera
+    const surfaceVec = latLonToVec3(best.lat, best.lon, PLANET_DISPLAY_RADIUS);
+    finalMarker.group.position.copy(surfaceVec);
+    // Orientar para que +Y local apunte hacia fuera (alejándose del centro)
+    const outward = surfaceVec.clone().normalize();
+    finalMarker.group.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0), outward
+    );
     finalMarker.group.visible = true;
 
     // Círculo del área vacía
-    const angularRadius = best.d / planetRadiusKm;
-    updateEmptyCircle(best, angularRadius);
+    updateEmptyCircle(best, best.d / planetRadiusKm);
+
+    // Mantener follow al best
+    followLatLon = { lat: best.lat, lon: best.lon };
+    controls.autoRotate = false;
   }
 
-  // Círculo de la región vacía (small circle en la esfera)
-  let emptyCircleLine = null;
   function updateEmptyCircle(best, angularRadius) {
     if (emptyCircleLine) {
       markersGroup.remove(emptyCircleLine);
@@ -207,18 +272,23 @@ export function createScene(canvas) {
     const pts = smallCircleOnSphere(
       latLonToVec3(best.lat, best.lon, 1),
       angularRadius,
-      PLANET_DISPLAY_RADIUS * 1.005,
-      128
+      PLANET_DISPLAY_RADIUS * 1.006,
+      144
     );
     const geom = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat  = new THREE.LineBasicMaterial({ color: 0x5eecff, transparent: true, opacity: 0.85 });
+    const mat  = new THREE.LineBasicMaterial({
+      color: 0x00ffd5, transparent: true, opacity: 0.85, linewidth: 2,
+    });
     emptyCircleLine = new THREE.LineLoop(geom, mat);
     markersGroup.add(emptyCircleLine);
   }
 
   function resetMarkers() {
-    currentMarker.visible = false;
-    bestMarker.visible    = false;
+    for (const r of rings) {
+      r.userData.active = false;
+      r.visible = false;
+    }
+    bestRing.visible = false;
     finalMarker.group.visible = false;
     if (emptyCircleLine) {
       markersGroup.remove(emptyCircleLine);
@@ -226,6 +296,7 @@ export function createScene(canvas) {
       emptyCircleLine.material.dispose();
       emptyCircleLine = null;
     }
+    followLatLon = null;
   }
 
   return {
@@ -242,7 +313,6 @@ export function createScene(canvas) {
 // Helpers geométricos
 // ============================================================
 
-/** Lat/lon (°) → posición Vector3 sobre la esfera de radio `r`. */
 export function latLonToVec3(lat, lon, r = 1) {
   const phi   = (90 - lat) * Math.PI / 180;
   const theta = (lon + 180) * Math.PI / 180;
@@ -253,7 +323,6 @@ export function latLonToVec3(lat, lon, r = 1) {
   );
 }
 
-/** Pequeño círculo (small circle) en la esfera. */
 function smallCircleOnSphere(centerUnit, angularRadius, displayRadius, segments = 96) {
   const n = centerUnit.clone().normalize();
   const tmp = Math.abs(n.y) < 0.99 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
@@ -276,79 +345,69 @@ function smallCircleOnSphere(centerUnit, angularRadius, displayRadius, segments 
 }
 
 // ============================================================
-// Creación de marcadores
+// Final marker: núcleo + glow + pilar de luz
 // ============================================================
-
-function makeDotMarker(colorHex, size = 0.01) {
-  const geom = new THREE.SphereGeometry(size, 12, 12);
-  const mat  = new THREE.MeshBasicMaterial({ color: colorHex });
-  return new THREE.Mesh(geom, mat);
-}
-
-function makeBestMarker() {
-  // Anillo plano que mira hacia afuera del planeta
-  const geom = new THREE.RingGeometry(0.02, 0.04, 32);
-  const mat  = new THREE.MeshBasicMaterial({
-    color: 0xffcc33, side: THREE.DoubleSide,
-    transparent: true, opacity: 0.85,
-  });
-  const m = new THREE.Mesh(geom, mat);
-  return m;
-}
-
 function makeFinalMarker() {
   const group = new THREE.Group();
 
-  // Esfera "core" brillante
+  // Núcleo brillante
   const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.018, 24, 24),
+    new THREE.SphereGeometry(0.025, 24, 24),
     new THREE.MeshBasicMaterial({ color: 0x00ffd5 }),
   );
+  core.position.y = 0.02;
   group.add(core);
 
-  // Glow exterior (esfera transparente más grande)
+  // Glow exterior
   const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.045, 24, 24),
+    new THREE.SphereGeometry(0.06, 24, 24),
     new THREE.MeshBasicMaterial({
-      color: 0x00ffd5, transparent: true, opacity: 0.25,
+      color: 0x00ffd5, transparent: true, opacity: 0.25, depthWrite: false,
     }),
   );
+  glow.position.y = 0.02;
   group.add(glow);
 
-  // Beam (cilindro) que sale hacia fuera
-  const beamMat = new THREE.MeshBasicMaterial({
+  // Pilar de luz (cilindro) saliendo hacia fuera
+  const beamGeom = new THREE.CylinderGeometry(0.01, 0.025, 0.55, 16, 1, true);
+  const beamMat  = new THREE.MeshBasicMaterial({
     color: 0x00ffd5, transparent: true, opacity: 0.7,
+    side: THREE.DoubleSide, depthWrite: false,
   });
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.005, 0.012, 0.4, 12),
-    beamMat,
-  );
-  beam.position.y = -0.2;   // hacia "abajo" en local porque después lookAt + rotateX
+  const beam = new THREE.Mesh(beamGeom, beamMat);
+  beam.position.y = 0.3;
   group.add(beam);
 
-  return { group, core, glow, beam };
+  // Anilllo en la base
+  const baseRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.04, 0.07, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0x00ffd5, transparent: true, opacity: 0.55,
+      side: THREE.DoubleSide, depthWrite: false,
+    }),
+  );
+  baseRing.rotation.x = -Math.PI / 2;
+  group.add(baseRing);
+
+  return { group, core, glow, beam, baseRing };
 }
 
 // ============================================================
-// Texturas
+// Texture loader
 // ============================================================
-
 function loadTexture(url) {
   return new Promise((resolve) => {
     if (!url) { resolve(null); return; }
-    const loader = new THREE.TextureLoader();
-    loader.load(url, resolve, undefined, () => resolve(null));
+    new THREE.TextureLoader().load(url, resolve, undefined, () => resolve(null));
   });
 }
 
 // ============================================================
 // Starfield
 // ============================================================
-
 function makeStarfield(count = 3000, distance = 80) {
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    // distribución uniforme en esfera
     const u = Math.random() * 2 - 1;
     const t = Math.random() * Math.PI * 2;
     const s = Math.sqrt(1 - u * u);
@@ -359,7 +418,7 @@ function makeStarfield(count = 3000, distance = 80) {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const mat = new THREE.PointsMaterial({
-    color: 0xffffff, size: 0.15, transparent: true, opacity: 0.85,
+    color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85,
     sizeAttenuation: false,
   });
   return new THREE.Points(geom, mat);

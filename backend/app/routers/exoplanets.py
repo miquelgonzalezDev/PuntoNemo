@@ -25,20 +25,28 @@ async def search_exoplanets(
     limit: int = Query(20, ge=1, le=100, description="Máximo de resultados"),
 ) -> dict:
     """Busca exoplanetas confirmados cuyo nombre contiene `q`."""
+    # pscomppars = composite parameters table (1 fila por planeta).
+    # Aquí NO hay 'default_flag' (eso vive en la tabla `ps`). Filtramos
+    # solo por subcadena del nombre / estrella.
     q_safe = q.replace("'", "''")
-    where_clauses = ["default_flag = 1"]
     if q_safe:
-        where_clauses.append(
-            f"(LOWER(pl_name) LIKE LOWER('%{q_safe}%') "
-            f"OR LOWER(hostname) LIKE LOWER('%{q_safe}%'))"
+        where_sql = (
+            f"LOWER(pl_name) LIKE LOWER('%{q_safe}%') "
+            f"OR LOWER(hostname) LIKE LOWER('%{q_safe}%')"
         )
-    where_sql = " AND ".join(where_clauses)
-    adql = (
-        f"SELECT TOP {limit} {DEFAULT_COLS} "
-        f"FROM pscomppars "
-        f"WHERE {where_sql} "
-        f"ORDER BY disc_year DESC"
-    )
+        adql = (
+            f"SELECT TOP {limit} {DEFAULT_COLS} "
+            f"FROM pscomppars "
+            f"WHERE {where_sql} "
+            f"ORDER BY disc_year DESC"
+        )
+    else:
+        # Sin query: devolvemos los descubrimientos más recientes
+        adql = (
+            f"SELECT TOP {limit} {DEFAULT_COLS} "
+            f"FROM pscomppars "
+            f"ORDER BY disc_year DESC, pl_name"
+        )
     params = {"query": adql, "format": "json"}
 
     try:

@@ -24,23 +24,60 @@ export async function searchExoplanets(q) {
 
 /**
  * Carga una imagen y devuelve su ImageData (rgba) lista para enviar al worker.
+ * Si hay que reducir tamaño, usamos MAX-POOLING en el canal rojo en vez de
+ * bilinear. Esto preserva islas pequeñas (Pitcairn, Ducie…) que un blur
+ * borraría — sin eso, el algoritmo del Nemo Point falla por miles de km.
+ *
  * - url: ruta de la máscara o data URL
- * - maxSize: redimensiona si la dimensión mayor supera este valor (default 512)
+ * - maxSize: dimensión mayor objetivo (default 480)
  */
-export async function loadMaskImageData(url, maxSize = 512) {
+export async function loadMaskImageData(url, maxSize = 480) {
   const img = await loadImageElement(url);
-  let w = img.naturalWidth;
-  let h = img.naturalHeight;
-  if (Math.max(w, h) > maxSize) {
-    const k = maxSize / Math.max(w, h);
-    w = Math.round(w * k);
-    h = Math.round(h * k);
+  const srcW = img.naturalWidth;
+  const srcH = img.naturalHeight;
+
+  // 1) Dibuja en un canvas a tamaño nativo para leer pixels
+  const srcCanvas = document.createElement('canvas');
+  srcCanvas.width = srcW; srcCanvas.height = srcH;
+  const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+  srcCtx.drawImage(img, 0, 0);
+  const srcImg = srcCtx.getImageData(0, 0, srcW, srcH);
+  const srcData = srcImg.data;
+
+  if (Math.max(srcW, srcH) <= maxSize) {
+    return srcImg;
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0, w, h);
-  return ctx.getImageData(0, 0, w, h);
+
+  // 2) Max-pooling del canal R hacia (dstW × dstH)
+  const k = maxSize / Math.max(srcW, srcH);
+  const dstW = Math.max(1, Math.round(srcW * k));
+  const dstH = Math.max(1, Math.round(srcH * k));
+  const dstData = new Uint8ClampedArray(dstW * dstH * 4);
+  const fx = srcW / dstW;
+  const fy = srcH / dstH;
+
+  for (let y = 0; y < dstH; y++) {
+    const y0 = Math.floor(y * fy);
+    const y1 = Math.min(srcH, Math.max(y0 + 1, Math.floor((y + 1) * fy)));
+    for (let x = 0; x < dstW; x++) {
+      const x0 = Math.floor(x * fx);
+      const x1 = Math.min(srcW, Math.max(x0 + 1, Math.floor((x + 1) * fx)));
+      let maxR = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        const rowOff = yy * srcW;
+        for (let xx = x0; xx < x1; xx++) {
+          const r = srcData[(rowOff + xx) * 4];
+          if (r > maxR) maxR = r;
+        }
+      }
+      const i = (y * dstW + x) * 4;
+      dstData[i]     = maxR;
+      dstData[i + 1] = maxR;
+      dstData[i + 2] = maxR;
+      dstData[i + 3] = 255;
+    }
+  }
+  return { data: dstData, width: dstW, height: dstH };
 }
 
 function loadImageElement(url) {

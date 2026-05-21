@@ -1,179 +1,405 @@
-/* ===== Reset y base ===== */
-* { box-sizing: border-box; margin: 0; padding: 0; }
+/* ============================================================
+   Reset
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
 
-html, body {
-  width: 100%; height: 100%; overflow: hidden;
+body {
   background: #03060c;
   color: #e6f2ff;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
+  line-height: 1.45;
 }
 
+/* ============================================================
+   Canvas Three.js (fondo)
+   ============================================================ */
 #scene {
-  position: fixed; inset: 0;
-  width: 100vw; height: 100vh;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   display: block;
   z-index: 0;
+  background: radial-gradient(circle at 50% 50%, #0a1828 0%, #03060c 70%);
 }
 
-/* ===== Glassmorphism común ===== */
+/* ============================================================
+   Glassmorphism base
+   ============================================================ */
 .hud-header,
+.hud-disclaimer,
 .hud-side,
 .hud-panel {
   position: fixed;
-  background: rgba(10, 20, 40, 0.35);
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  background: rgba(10, 20, 40, 0.36);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
   border: 1px solid rgba(120, 180, 255, 0.18);
-  border-radius: 16px;
+  border-radius: 18px;
   box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 12px 40px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: #e6f2ff;
-  z-index: 10;
+  pointer-events: auto;
 }
 
-/* ===== Header ===== */
+/* ============================================================
+   Header — "Finding Nemo" muy visible
+   ============================================================ */
 .hud-header {
-  top: 24px; left: 50%; transform: translateX(-50%);
-  padding: 14px 28px;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 18px 40px 14px;
   text-align: center;
-  min-width: 320px;
-}
-.hud-header h1 {
-  font-size: 26px; letter-spacing: 0.06em;
-  font-weight: 700;
-  background: linear-gradient(135deg, #00d4ff 0%, #7da9ff 100%);
-  -webkit-background-clip: text; background-clip: text;
-  color: transparent;
-  text-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
-}
-.hud-header .subtitle {
-  margin-top: 4px; font-size: 13px; opacity: 0.75; letter-spacing: 0.04em;
+  z-index: 30;
+  min-width: 380px;
+  max-width: min(90vw, 720px);
 }
 
-/* ===== HUD lateral ===== */
-.hud-side {
-  top: 50%; transform: translateY(-50%);
-  padding: 16px 18px;
-  display: flex; flex-direction: column; gap: 18px;
-  min-width: 160px;
+.hud-header h1 {
+  font-family: 'Cinzel', 'Inter', serif;
+  font-size: clamp(34px, 4.6vw, 56px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  background: linear-gradient(135deg,
+    #00f5ff 0%, #7da9ff 45%, #d090ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 40px rgba(0, 245, 255, 0.4);
+  margin-bottom: 6px;
 }
+
+.hud-header .subtitle {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: lowercase;
+  opacity: 0.65;
+  margin-bottom: 4px;
+}
+
+.hud-header .planet-subtitle {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* ============================================================
+   Disclaimer dismissible — debajo del header
+   ============================================================ */
+.hud-disclaimer {
+  top: 158px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 14px 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  max-width: min(78vw, 640px);
+  z-index: 25;
+  background: rgba(80, 130, 200, 0.18);
+  border-color: rgba(120, 180, 255, 0.32);
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.hud-disclaimer.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(-12px);
+}
+
+.hud-disclaimer .dz-icon {
+  font-size: 18px;
+  color: #5eecff;
+  text-shadow: 0 0 8px rgba(94, 236, 255, 0.6);
+}
+
+.hud-disclaimer .dz-text {
+  flex: 1;
+  opacity: 0.85;
+}
+
+.hud-disclaimer .dz-text strong {
+  color: #5eecff;
+  font-weight: 600;
+}
+
+.hud-disclaimer .dz-close {
+  background: transparent;
+  border: 0;
+  color: #c0d8ff;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 8px;
+  transition: background 0.15s;
+  line-height: 1;
+}
+
+.hud-disclaimer .dz-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* ============================================================
+   HUD lateral (lat/lon  ·  progreso/radio)
+   ============================================================ */
+.hud-side {
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 170px;
+  z-index: 20;
+}
+
 .hud-left  { left: 24px; }
 .hud-right { right: 24px; }
 
-.metric { display: flex; flex-direction: column; gap: 2px; }
+.metric { display: flex; flex-direction: column; gap: 4px; }
+
 .metric-label {
-  font-size: 11px; text-transform: uppercase;
-  letter-spacing: 0.12em; opacity: 0.55;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  opacity: 0.55;
 }
+
 .metric-value {
-  font-size: 18px; font-weight: 600;
+  font-size: 20px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #5eecff;
-  text-shadow: 0 0 12px rgba(94, 236, 255, 0.4);
+  text-shadow: 0 0 14px rgba(94, 236, 255, 0.5);
 }
 
-/* ===== Panel principal ===== */
+/* ============================================================
+   Panel principal (bottom-left)
+   ============================================================ */
 .hud-panel {
-  bottom: 24px; left: 24px;
-  padding: 20px;
-  width: 320px;
-  display: flex; flex-direction: column; gap: 14px;
+  bottom: 24px;
+  left: 24px;
+  padding: 22px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 20;
 }
 
-.field {
-  display: flex; flex-direction: column; gap: 6px;
-}
+.field { display: flex; flex-direction: column; gap: 6px; }
+
 .field > span {
-  font-size: 11px; text-transform: uppercase;
-  letter-spacing: 0.1em; opacity: 0.65;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  opacity: 0.7;
+  font-weight: 500;
+}
+
+.hint {
+  font-size: 11px;
+  opacity: 0.5;
+  font-style: italic;
 }
 
 select, input[type="text"], input[type="file"] {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(120, 180, 255, 0.25);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(120, 180, 255, 0.28);
   color: #e6f2ff;
-  padding: 8px 10px; border-radius: 10px;
-  font-family: inherit; font-size: 14px;
-  outline: none; transition: border-color 0.15s;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
 }
+
+select:hover, input:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 select:focus, input:focus {
   border-color: #00d4ff;
-  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.18);
 }
-select option { background: #0a1428; color: #e6f2ff; }
+
+select option {
+  background: #0a1428;
+  color: #e6f2ff;
+}
+
+input[type="file"] {
+  padding: 6px 10px;
+}
+
 input[type="file"]::file-selector-button {
   background: rgba(0, 212, 255, 0.18);
-  border: 0; border-radius: 8px;
-  color: #5eecff; padding: 4px 10px;
-  font-family: inherit; cursor: pointer; margin-right: 8px;
+  border: 0;
+  border-radius: 8px;
+  color: #5eecff;
+  padding: 6px 12px;
+  font-family: inherit;
+  cursor: pointer;
+  margin-right: 10px;
+  transition: background 0.15s;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: rgba(0, 212, 255, 0.3);
 }
 
 .primary-btn {
   background: linear-gradient(135deg, #00d4ff 0%, #1873ff 100%);
-  color: white; border: 0; border-radius: 12px;
-  padding: 12px 16px; font-size: 14px;
-  font-weight: 700; letter-spacing: 0.08em;
-  text-transform: uppercase; cursor: pointer;
-  box-shadow: 0 4px 20px rgba(0, 212, 255, 0.35);
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 6px 22px rgba(0, 212, 255, 0.35);
   transition: transform 0.1s, box-shadow 0.15s, opacity 0.2s;
 }
-.primary-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 26px rgba(0, 212, 255, 0.55); }
-.primary-btn:active { transform: translateY(0); }
-.primary-btn[disabled] { opacity: 0.5; cursor: progress; }
 
+.primary-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(0, 212, 255, 0.55);
+}
+
+.primary-btn:active { transform: translateY(0); }
+
+.primary-btn[disabled] {
+  opacity: 0.55;
+  cursor: progress;
+  transform: none;
+}
+
+/* ============================================================
+   Barra de progreso
+   ============================================================ */
 .progress-wrap p {
-  margin-top: 6px; font-size: 12px; opacity: 0.7;
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.72;
 }
+
 .progress-bar {
-  width: 100%; height: 6px; border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08); overflow: hidden;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
 }
+
 #progress-fill {
-  width: 0%; height: 100%;
+  width: 0%;
+  height: 100%;
   background: linear-gradient(90deg, #00d4ff, #5eecff);
-  box-shadow: 0 0 10px rgba(0, 212, 255, 0.6);
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.7);
   transition: width 0.15s ease-out;
 }
 
-/* ===== Resultado ===== */
+/* ============================================================
+   Resultado
+   ============================================================ */
 .result-box {
   border-top: 1px solid rgba(120, 180, 255, 0.18);
-  padding-top: 12px; display: flex; flex-direction: column; gap: 6px;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
+
 .result-box h3 {
-  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
-  opacity: 0.65; font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  font-weight: 600;
 }
-.result-box p { display: flex; justify-content: space-between; font-size: 13px; }
+
+.result-box p {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
 .result-box p span { opacity: 0.65; }
 .result-box p strong { color: #5eecff; font-variant-numeric: tabular-nums; }
 
-/* ===== Exoplanet search ===== */
-.exo-results {
-  list-style: none; max-height: 180px; overflow-y: auto;
-  background: rgba(0, 0, 0, 0.25); border-radius: 10px; margin-top: 6px;
+.footer-hint {
+  font-size: 11px;
+  opacity: 0.45;
+  font-style: italic;
+  text-align: center;
+  margin-top: 4px;
 }
+
+/* ============================================================
+   Exoplanet search results
+   ============================================================ */
+.exo-results {
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 10px;
+  margin-top: 6px;
+}
+
 .exo-results li {
-  padding: 8px 12px; cursor: pointer;
+  padding: 8px 12px;
+  cursor: pointer;
   border-bottom: 1px solid rgba(120, 180, 255, 0.06);
-  display: flex; justify-content: space-between; gap: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   font-size: 12px;
 }
+
 .exo-results li:last-child { border-bottom: 0; }
-.exo-results li:hover { background: rgba(0, 212, 255, 0.12); }
-.exo-results .exo-name  { font-weight: 600; }
-.exo-results .exo-meta  { opacity: 0.6; font-variant-numeric: tabular-nums; }
+.exo-results li:hover { background: rgba(0, 212, 255, 0.13); }
+.exo-results .exo-name { font-weight: 600; }
+.exo-results .exo-meta { opacity: 0.6; font-variant-numeric: tabular-nums; }
 
-/* Scrollbar custom */
 .exo-results::-webkit-scrollbar { width: 6px; }
-.exo-results::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.3); border-radius: 3px; }
+.exo-results::-webkit-scrollbar-thumb {
+  background: rgba(0, 212, 255, 0.3);
+  border-radius: 3px;
+}
 
-/* ===== Responsive ===== */
-@media (max-width: 720px) {
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 900px) {
   .hud-side { display: none; }
-  .hud-panel { width: calc(100vw - 32px); left: 16px; bottom: 16px; }
-  .hud-header { top: 12px; padding: 10px 18px; }
-  .hud-header h1 { font-size: 20px; }
+  .hud-panel {
+    width: calc(100vw - 32px);
+    left: 16px;
+    bottom: 16px;
+  }
+  .hud-header {
+    top: 12px;
+    padding: 12px 24px;
+    min-width: unset;
+  }
+  .hud-header h1 { font-size: clamp(26px, 7vw, 38px); }
+  .hud-disclaimer { top: 130px; }
+}
+
+@media (max-width: 500px) {
+  .hud-disclaimer { top: 116px; font-size: 11px; }
 }

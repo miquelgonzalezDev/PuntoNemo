@@ -71,6 +71,18 @@
       "axialTiltDeg": 122.53,
       "description": "Plutón. Sputnik Planitia (la 'cara de corazón') y otras planicies heladas.",
       "category": "dwarf"
+    },
+    {
+      "id": "titan",
+      "name": "Titan",
+      "displayName": "Titán (luna de Saturno)",
+      "radiusKm": 2574.7,
+      "texture": "/textures/titan.jpg",
+      "mask": "/textures/titan_mask.png",
+      "rotationPeriodH": 382.7,
+      "axialTiltDeg": 26.73,
+      "description": "Titán. Único cuerpo del sistema solar (aparte de la Tierra) con lagos estables en superficie — de metano y etano líquidos, concentrados en el polo norte.",
+      "category": "moon"
     }
   ]
 }
