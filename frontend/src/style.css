@@ -1,405 +1,495 @@
 /* ============================================================
-   Reset
+   Finding Nemo — Studio aesthetic
+   High-contrast, minimalist, single warm accent
    ============================================================ */
+:root {
+  --bg-deep:  #050507;
+  --bg-soft:  #0c0c12;
+  --fg:       #f4f1ea;
+  --fg-soft:  rgba(244, 241, 234, 0.72);
+  --fg-mute:  rgba(244, 241, 234, 0.42);
+  --fg-dim:   rgba(244, 241, 234, 0.22);
+  --accent:   #ff5d3f;        /* ember orange */
+  --accent-c: #5eecff;        /* electric cyan (data) */
+  --border:   rgba(244, 241, 234, 0.12);
+  --border-strong: rgba(244, 241, 234, 0.22);
+  --panel-bg: rgba(10, 10, 16, 0.72);
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 100%; height: 100%; overflow: hidden; }
 
 body {
-  background: #03060c;
-  color: #e6f2ff;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg-deep);
+  color: var(--fg);
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ============================================================
-   Canvas Three.js (fondo)
-   ============================================================ */
+/* Canvas */
 #scene {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  position: fixed; inset: 0;
+  width: 100vw; height: 100vh;
   display: block;
   z-index: 0;
-  background: radial-gradient(circle at 50% 50%, #0a1828 0%, #03060c 70%);
+  background: radial-gradient(ellipse at 50% 50%, #0a0e18 0%, #02020a 70%);
 }
 
 /* ============================================================
-   Glassmorphism base
+   Frame indicators — top corners (Synapser-style numbered tags)
    ============================================================ */
-.hud-header,
-.hud-disclaimer,
-.hud-side,
-.hud-panel {
+.frame {
   position: fixed;
-  background: rgba(10, 20, 40, 0.36);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  border: 1px solid rgba(120, 180, 255, 0.18);
-  border-radius: 18px;
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: #e6f2ff;
-  pointer-events: auto;
-}
-
-/* ============================================================
-   Header — "Finding Nemo" muy visible
-   ============================================================ */
-.hud-header {
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 18px 40px 14px;
-  text-align: center;
-  z-index: 30;
-  min-width: 380px;
-  max-width: min(90vw, 720px);
-}
-
-.hud-header h1 {
-  font-family: 'Cinzel', 'Inter', serif;
-  font-size: clamp(34px, 4.6vw, 56px);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  background: linear-gradient(135deg,
-    #00f5ff 0%, #7da9ff 45%, #d090ff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: 0 0 40px rgba(0, 245, 255, 0.4);
-  margin-bottom: 6px;
-}
-
-.hud-header .subtitle {
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: lowercase;
-  opacity: 0.65;
-  margin-bottom: 4px;
-}
-
-.hud-header .planet-subtitle {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  opacity: 0.55;
-  font-style: italic;
-}
-
-/* ============================================================
-   Disclaimer dismissible — debajo del header
-   ============================================================ */
-.hud-disclaimer {
-  top: 158px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 14px 10px 16px;
   display: flex;
   align-items: center;
   gap: 10px;
+  font-family: 'JetBrains Mono', 'Inter', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg-soft);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.frame-top-left  { top: 22px; left: 24px; }
+.frame-top-right { top: 22px; right: 24px; }
+
+.frame .num {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.frame .tag {
+  color: var(--fg-mute);
+}
+
+/* ============================================================
+   Header (hero title centered)
+   ============================================================ */
+.hud-header {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 30;
+  pointer-events: none;
+  max-width: min(92vw, 880px);
+}
+
+.hud-header h1 {
+  font-family: 'Fraunces', 'Inter', serif;
+  font-variation-settings: 'opsz' 144;
+  font-size: clamp(46px, 7.2vw, 96px);
+  font-weight: 500;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  margin-bottom: 10px;
+}
+
+.hud-header .subtitle {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+  margin-bottom: 6px;
+}
+
+.hud-header .planet-subtitle {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================
+   Disclaimer (dismissible, tucked under header)
+   ============================================================ */
+.hud-disclaimer {
+  position: fixed;
+  top: 232px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  max-width: min(78vw, 620px);
   font-size: 12px;
-  line-height: 1.45;
-  max-width: min(78vw, 640px);
+  line-height: 1.55;
+  color: var(--fg-soft);
+  background: rgba(255, 93, 63, 0.06);
+  border: 1px solid rgba(255, 93, 63, 0.22);
+  border-radius: 4px;
   z-index: 25;
-  background: rgba(80, 130, 200, 0.18);
-  border-color: rgba(120, 180, 255, 0.32);
   transition: opacity 0.25s, transform 0.25s;
 }
 
 .hud-disclaimer.hidden {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%) translateY(-12px);
-}
-
-.hud-disclaimer .dz-icon {
-  font-size: 18px;
-  color: #5eecff;
-  text-shadow: 0 0 8px rgba(94, 236, 255, 0.6);
-}
-
-.hud-disclaimer .dz-text {
-  flex: 1;
-  opacity: 0.85;
+  transform: translateX(-50%) translateY(-8px);
 }
 
 .hud-disclaimer .dz-text strong {
-  color: #5eecff;
+  color: var(--accent);
   font-weight: 600;
 }
 
 .hud-disclaimer .dz-close {
+  flex-shrink: 0;
   background: transparent;
   border: 0;
-  color: #c0d8ff;
+  color: var(--fg-soft);
   font-size: 20px;
-  cursor: pointer;
-  padding: 2px 8px;
-  border-radius: 8px;
-  transition: background 0.15s;
   line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s;
 }
 
-.hud-disclaimer .dz-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
+.hud-disclaimer .dz-close:hover { opacity: 1; color: var(--accent); }
 
 /* ============================================================
-   HUD lateral (lat/lon  ·  progreso/radio)
+   Side HUD (metrics)
    ============================================================ */
 .hud-side {
+  position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  min-width: 170px;
+  gap: 26px;
   z-index: 20;
+  pointer-events: none;
+  min-width: 168px;
 }
 
 .hud-left  { left: 24px; }
 .hud-right { right: 24px; }
 
-.metric { display: flex; flex-direction: column; gap: 4px; }
+.hud-right .metric { align-items: flex-end; text-align: right; }
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metric-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
 
 .metric-label {
   font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
-  opacity: 0.55;
+  letter-spacing: 0.2em;
+  color: var(--fg-mute);
+  font-weight: 500;
 }
 
 .metric-value {
-  font-size: 20px;
-  font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--fg);
   font-variant-numeric: tabular-nums;
-  color: #5eecff;
-  text-shadow: 0 0 14px rgba(94, 236, 255, 0.5);
+  margin-top: 2px;
 }
 
 /* ============================================================
-   Panel principal (bottom-left)
+   Control panel (bottom-left card)
    ============================================================ */
 .hud-panel {
+  position: fixed;
   bottom: 24px;
   left: 24px;
-  padding: 22px;
   width: 340px;
+  padding: 22px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   z-index: 20;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
-.field { display: flex; flex-direction: column; gap: 6px; }
+.panel-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
 
-.field > span {
+.panel-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+.panel-title {
+  font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  opacity: 0.7;
+  letter-spacing: 0.22em;
+  color: var(--fg-soft);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field > span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--fg-mute);
   font-weight: 500;
 }
 
 .hint {
   font-size: 11px;
-  opacity: 0.5;
+  color: var(--fg-mute);
   font-style: italic;
+  margin-top: 2px;
 }
 
 select, input[type="text"], input[type="file"] {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(120, 180, 255, 0.28);
-  color: #e6f2ff;
-  padding: 9px 12px;
-  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 10px 12px;
+  border-radius: 3px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   outline: none;
   transition: border-color 0.15s, background 0.15s;
 }
 
 select:hover, input:hover {
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.045);
 }
 
 select:focus, input:focus {
-  border-color: #00d4ff;
-  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.18);
+  border-color: var(--accent);
+  background: rgba(255, 93, 63, 0.06);
 }
 
-select option {
-  background: #0a1428;
-  color: #e6f2ff;
-}
+select option { background: var(--bg-soft); color: var(--fg); }
 
-input[type="file"] {
-  padding: 6px 10px;
-}
+input[type="file"] { padding: 6px 10px; font-size: 12px; }
 
 input[type="file"]::file-selector-button {
-  background: rgba(0, 212, 255, 0.18);
+  background: var(--accent);
   border: 0;
-  border-radius: 8px;
-  color: #5eecff;
+  border-radius: 2px;
+  color: #fff;
   padding: 6px 12px;
-  font-family: inherit;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
   cursor: pointer;
   margin-right: 10px;
-  transition: background 0.15s;
+  transition: filter 0.15s;
 }
 
-input[type="file"]::file-selector-button:hover {
-  background: rgba(0, 212, 255, 0.3);
-}
+input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
 
 .primary-btn {
-  background: linear-gradient(135deg, #00d4ff 0%, #1873ff 100%);
-  color: white;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--accent);
+  color: #050507;
   border: 0;
-  border-radius: 12px;
-  padding: 13px 16px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  border-radius: 3px;
+  padding: 14px 18px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 6px 22px rgba(0, 212, 255, 0.35);
-  transition: transform 0.1s, box-shadow 0.15s, opacity 0.2s;
+  transition: filter 0.15s, transform 0.1s;
 }
 
-.primary-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 28px rgba(0, 212, 255, 0.55);
-}
+.primary-btn:hover { filter: brightness(1.1); }
+.primary-btn:active { transform: scale(0.99); }
 
-.primary-btn:active { transform: translateY(0); }
+.primary-btn .btn-num {
+  font-size: 16px;
+  color: rgba(5, 5, 7, 0.65);
+}
 
 .primary-btn[disabled] {
-  opacity: 0.55;
+  background: var(--border);
+  color: var(--fg-mute);
   cursor: progress;
-  transform: none;
 }
 
-/* ============================================================
-   Barra de progreso
-   ============================================================ */
+.primary-btn[disabled] .btn-num { color: var(--fg-mute); }
+
+/* Progress */
 .progress-wrap p {
-  margin-top: 6px;
-  font-size: 12px;
-  opacity: 0.72;
+  margin-top: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--fg-soft);
 }
 
 .progress-bar {
   width: 100%;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  height: 2px;
+  background: var(--border);
   overflow: hidden;
 }
 
 #progress-fill {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, #00d4ff, #5eecff);
-  box-shadow: 0 0 12px rgba(0, 212, 255, 0.7);
-  transition: width 0.15s ease-out;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
 }
 
-/* ============================================================
-   Resultado
-   ============================================================ */
+/* Result */
 .result-box {
-  border-top: 1px solid rgba(120, 180, 255, 0.18);
-  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .result-box h3 {
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  opacity: 0.7;
+  color: var(--accent);
   font-weight: 600;
 }
 
 .result-box p {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   font-size: 13px;
+  gap: 12px;
 }
 
-.result-box p span { opacity: 0.65; }
-.result-box p strong { color: #5eecff; font-variant-numeric: tabular-nums; }
+.result-box p span {
+  color: var(--fg-mute);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.result-box p strong {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--fg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 
 .footer-hint {
-  font-size: 11px;
-  opacity: 0.45;
-  font-style: italic;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--fg-mute);
+  letter-spacing: 0.08em;
   text-align: center;
-  margin-top: 4px;
+  margin-top: 2px;
+  opacity: 0.7;
 }
 
-/* ============================================================
-   Exoplanet search results
-   ============================================================ */
+/* Exoplanet results list */
 .exo-results {
   list-style: none;
   max-height: 180px;
   overflow-y: auto;
-  background: rgba(0, 0, 0, 0.28);
-  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border);
+  border-radius: 3px;
   margin-top: 6px;
 }
 
 .exo-results li {
-  padding: 8px 12px;
+  padding: 9px 12px;
   cursor: pointer;
-  border-bottom: 1px solid rgba(120, 180, 255, 0.06);
+  border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   gap: 12px;
   font-size: 12px;
+  transition: background 0.12s, color 0.12s;
 }
 
 .exo-results li:last-child { border-bottom: 0; }
-.exo-results li:hover { background: rgba(0, 212, 255, 0.13); }
-.exo-results .exo-name { font-weight: 600; }
-.exo-results .exo-meta { opacity: 0.6; font-variant-numeric: tabular-nums; }
+.exo-results li:hover {
+  background: rgba(255, 93, 63, 0.08);
+  color: var(--fg);
+}
+.exo-results .exo-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  color: var(--fg);
+}
+.exo-results .exo-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--fg-mute);
+  font-variant-numeric: tabular-nums;
+}
 
-.exo-results::-webkit-scrollbar { width: 6px; }
+.exo-results::-webkit-scrollbar { width: 4px; }
+.exo-results::-webkit-scrollbar-track { background: transparent; }
 .exo-results::-webkit-scrollbar-thumb {
-  background: rgba(0, 212, 255, 0.3);
-  border-radius: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  opacity: 0.5;
 }
 
 /* ============================================================
    Responsive
    ============================================================ */
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .hud-side { display: none; }
-  .hud-panel {
-    width: calc(100vw - 32px);
-    left: 16px;
-    bottom: 16px;
-  }
-  .hud-header {
-    top: 12px;
-    padding: 12px 24px;
-    min-width: unset;
-  }
-  .hud-header h1 { font-size: clamp(26px, 7vw, 38px); }
-  .hud-disclaimer { top: 130px; }
+  .hud-header { top: 48px; }
+  .hud-header h1 { font-size: clamp(36px, 9vw, 64px); }
+  .hud-disclaimer { top: 200px; max-width: calc(100vw - 32px); }
+  .hud-panel { width: calc(100vw - 32px); left: 16px; right: 16px; bottom: 16px; }
+  .frame { font-size: 10px; }
 }
 
-@media (max-width: 500px) {
-  .hud-disclaimer { top: 116px; font-size: 11px; }
+@media (max-width: 560px) {
+  .hud-header { top: 32px; }
+  .hud-header h1 { font-size: clamp(30px, 11vw, 44px); }
+  .hud-disclaimer { top: 150px; font-size: 11px; }
+  .frame-top-left .tag, .frame-top-right .tag { display: none; }
 }

@@ -1,5 +1,5 @@
-// Bindings DOM: panel principal, métricas, dropdown, búsqueda exoplanetas,
-// disclaimer dismissible. Solo manipula DOM — la lógica vive en main.js.
+// DOM bindings: panel, metrics, dropdown, exoplanet search, dismissible
+// disclaimer. Pure DOM manipulation — all business logic lives in main.js.
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,10 +17,11 @@ export function setupUI({
   const exoField      = $('exo-search-field');
   const exoInput      = $('exo-search-input');
   const exoResultsEl  = $('exo-search-results');
+  const exoNote       = $('exo-note');
   const disclaimer    = $('disclaimer');
   const dismissBtn    = $('disclaimer-close');
 
-  // -- Disclaimer dismissible (persistente en localStorage) --
+  // -- Dismissible disclaimer (persisted in localStorage) --
   const DISMISS_KEY = 'nemo:disclaimer:hidden';
   if (localStorage.getItem(DISMISS_KEY) === '1') {
     disclaimer?.classList.add('hidden');
@@ -30,11 +31,12 @@ export function setupUI({
     localStorage.setItem(DISMISS_KEY, '1');
   });
 
-  // -- Cambio de planeta --
+  // -- Planet change --
   select.addEventListener('change', () => {
     const v = select.value;
     customField.hidden = v !== '__custom__';
     exoField.hidden    = v !== '__exoplanet__';
+    exoNote.hidden     = v !== '__exoplanet__';
     if (v === '__custom__' || v === '__exoplanet__') return;
     onPlanetChange && onPlanetChange(v);
   });
@@ -48,7 +50,7 @@ export function setupUI({
     if (onCalculate) onCalculate();
   });
 
-  // -- Búsqueda exoplanetas con debounce --
+  // -- Exoplanet search with debounce --
   let exoTimer = null;
   exoInput.addEventListener('input', () => {
     clearTimeout(exoTimer);
@@ -56,9 +58,14 @@ export function setupUI({
     if (q.length < 2) { exoResultsEl.innerHTML = ''; return; }
     exoTimer = setTimeout(async () => {
       try {
-        exoResultsEl.innerHTML = '<li class="exo-meta">Buscando…</li>';
+        exoResultsEl.innerHTML = '<li class="exo-meta">Searching…</li>';
         const data = await onExoSearch(q);
-        renderExoResults(exoResultsEl, data.results, (p) => onExoPick && onExoPick(p));
+        renderExoResults(exoResultsEl, data.results, (p) => {
+          onExoPick && onExoPick(p);
+          // Close the results list and clear input after a successful pick
+          exoResultsEl.innerHTML = '';
+          exoInput.value = '';
+        });
       } catch (e) {
         exoResultsEl.innerHTML = `<li class="exo-meta">Error: ${e.message}</li>`;
       }
@@ -71,7 +78,7 @@ export function setupUI({
       for (const p of planets) {
         const o = document.createElement('option');
         o.value = p.id;
-        o.textContent = `${p.displayName || p.name}`;
+        o.textContent = p.displayName || p.name;
         select.appendChild(o);
       }
       const sep = document.createElement('option');
@@ -79,11 +86,11 @@ export function setupUI({
       select.appendChild(sep);
       const opCustom = document.createElement('option');
       opCustom.value = '__custom__';
-      opCustom.textContent = 'Exoplaneta personalizado (PNG)';
+      opCustom.textContent = 'Custom planet (PNG mask)';
       select.appendChild(opCustom);
       const opExo = document.createElement('option');
       opExo.value = '__exoplanet__';
-      opExo.textContent = 'Buscar exoplaneta (NASA)';
+      opExo.textContent = 'Search exoplanet (NASA)';
       select.appendChild(opExo);
     },
 
@@ -114,7 +121,10 @@ export function setupUI({
 
     setCalculating: (on) => {
       calcBtn.disabled = on;
-      calcBtn.textContent = on ? 'Calculando…' : 'Iniciar Búsqueda';
+      const labelEl = calcBtn.querySelector('.btn-label');
+      const numEl   = calcBtn.querySelector('.btn-num');
+      if (labelEl) labelEl.textContent = on ? 'Computing…' : 'Run search';
+      if (numEl)   numEl.textContent   = on ? '·' : '→';
     },
 
     showResult: (result) => {
@@ -131,14 +141,14 @@ export function setupUI({
 function renderExoResults(ul, results, onClick) {
   ul.innerHTML = '';
   if (!results || results.length === 0) {
-    ul.innerHTML = '<li class="exo-meta">Sin resultados</li>';
+    ul.innerHTML = '<li class="exo-meta">No results</li>';
     return;
   }
   for (const r of results) {
     const li = document.createElement('li');
     const meta = [
       r.radiusEarth ? `R⊕=${r.radiusEarth.toFixed(2)}` : null,
-      r.eqTempK     ? `T=${r.eqTempK.toFixed(0)}K`      : null,
+      r.eqTempK     ? `T=${r.eqTempK.toFixed(0)}K`     : null,
       r.discoveryYear,
     ].filter(Boolean).join(' · ');
     li.innerHTML = `
@@ -159,11 +169,11 @@ function formatLon(lon) {
 }
 function phaseLabel(phase, pct) {
   switch (phase) {
-    case 'extract': return 'Extrayendo costas…';
-    case 'scan':    return `Escaneando (${(pct * 100).toFixed(1)}%)`;
-    case 'refine':  return 'Refinando sub-pixel…';
-    case 'done':    return 'Listo.';
-    case 'idle':    return 'Listo para calcular.';
-    default:        return phase || 'Procesando…';
+    case 'extract': return 'Extracting boundary…';
+    case 'scan':    return `Scanning (${(pct * 100).toFixed(1)}%)`;
+    case 'refine':  return 'Sub-pixel refine…';
+    case 'done':    return 'Done.';
+    case 'idle':    return 'Ready.';
+    default:        return phase || 'Working…';
   }
 }
