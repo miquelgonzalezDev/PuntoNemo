@@ -13,14 +13,12 @@
   <body>
     <canvas id="scene"></canvas>
 
-    <!-- Frame: top-left index number, top-right project tag -->
+    <!-- Corner tags (minimal, no arbitrary numbering) -->
     <div class="frame frame-top-left">
-      <span class="num">001</span>
-      <span class="tag">/&nbsp;PLANETARY POLE OF INACCESSIBILITY</span>
+      <span class="tag">Planetary pole of inaccessibility</span>
     </div>
     <div class="frame frame-top-right">
-      <span class="tag">FINDING NEMO</span>
-      <span class="num">v0.2</span>
+      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v0.2</span>
     </div>
 
     <!-- Hero title -->
@@ -30,26 +28,13 @@
       <p id="planet-subtitle" class="planet-subtitle">— loading catalogue —</p>
     </header>
 
-    <!-- Dismissible disclaimer -->
-    <div id="disclaimer" class="hud-disclaimer" role="note">
-      <span class="dz-text">
-        The <strong>Nemo Point</strong> is the pole of inaccessibility — the
-        center of the largest empty circle on a body's surface. For worlds
-        without liquid oceans (Mars, Mercury, Pluto…) we use the natural
-        boundary available (elevation, albedo, lakes) as the equivalent obstacle.
-      </span>
-      <button id="disclaimer-close" class="dz-close" aria-label="Dismiss">×</button>
-    </div>
-
     <!-- Left HUD: live coords -->
     <aside class="hud-side hud-left">
       <div class="metric">
-        <span class="metric-num">01</span>
         <span class="metric-label">Current latitude</span>
         <span class="metric-value" id="current-lat">—</span>
       </div>
       <div class="metric">
-        <span class="metric-num">02</span>
         <span class="metric-label">Current longitude</span>
         <span class="metric-value" id="current-lon">—</span>
       </div>
@@ -58,21 +43,18 @@
     <!-- Right HUD: progress + radius -->
     <aside class="hud-side hud-right">
       <div class="metric">
-        <span class="metric-num">03</span>
         <span class="metric-label">Progress</span>
         <span class="metric-value" id="progress-pct">0.0%</span>
       </div>
       <div class="metric">
-        <span class="metric-num">04</span>
         <span class="metric-label">Nemo radius</span>
         <span class="metric-value" id="nemo-radius">— km</span>
       </div>
     </aside>
 
-    <!-- Control panel -->
+    <!-- Control panel (bottom-left) -->
     <section class="hud-panel">
       <div class="panel-header">
-        <span class="panel-num">/&nbsp;05</span>
         <span class="panel-title">Mission control</span>
       </div>
 
@@ -122,6 +104,21 @@
         Drag the body with the mouse to rotate · Wheel to zoom.
       </p>
     </section>
+
+    <!-- Disclaimer (bottom-right, dismissible) -->
+    <aside id="disclaimer" class="hud-disclaimer" role="note">
+      <div class="dz-header">
+        <span class="dz-tag">About this calculation</span>
+        <button id="disclaimer-close" class="dz-close" aria-label="Dismiss">×</button>
+      </div>
+      <p>
+        The <strong>Nemo point</strong> is the pole of inaccessibility — the
+        center of the largest empty circle on a body's surface. For worlds
+        without liquid oceans (Mars, Mercury, Pluto…) we use the natural
+        boundary available — elevation (MOLA topography for Mars), albedo,
+        or lakes — as the equivalent obstacle.
+      </p>
+    </aside>
 
     <script type="module" src="/src/main.js"></script>
   </body>

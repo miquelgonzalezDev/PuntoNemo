@@ -19,6 +19,10 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 100%; height: 100%; overflow: hidden; }
 
+/* Force hide for elements with [hidden] or .hidden-field. Our .field rule
+   sets display:flex which otherwise beats the user-agent's [hidden] rule. */
+[hidden], .hidden-field { display: none !important; }
+
 body {
   background: var(--bg-deep);
   color: var(--fg);
@@ -58,11 +62,6 @@ body {
 
 .frame-top-left  { top: 22px; left: 24px; }
 .frame-top-right { top: 22px; right: 24px; }
-
-.frame .num {
-  color: var(--accent);
-  font-weight: 600;
-}
 
 .frame .tag {
   color: var(--fg-mute);
@@ -112,53 +111,68 @@ body {
 }
 
 /* ============================================================
-   Disclaimer (dismissible, tucked under header)
+   Disclaimer card — bottom-right, dismissible
    ============================================================ */
 .hud-disclaimer {
   position: fixed;
-  top: 232px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 16px;
-  max-width: min(78vw, 620px);
+  bottom: 24px;
+  right: 24px;
+  width: 320px;
+  padding: 14px 16px 14px 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   font-size: 12px;
   line-height: 1.55;
   color: var(--fg-soft);
-  background: rgba(255, 93, 63, 0.06);
-  border: 1px solid rgba(255, 93, 63, 0.22);
-  border-radius: 4px;
-  z-index: 25;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 20;
   transition: opacity 0.25s, transform 0.25s;
 }
 
 .hud-disclaimer.hidden {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%) translateY(-8px);
+  transform: translateY(8px);
 }
 
-.hud-disclaimer .dz-text strong {
+.hud-disclaimer .dz-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.hud-disclaimer .dz-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
   color: var(--accent);
   font-weight: 600;
 }
 
 .hud-disclaimer .dz-close {
-  flex-shrink: 0;
   background: transparent;
   border: 0;
-  color: var(--fg-soft);
+  color: var(--fg-mute);
   font-size: 20px;
   line-height: 1;
   padding: 0 4px;
   cursor: pointer;
-  opacity: 0.6;
-  transition: opacity 0.15s;
+  opacity: 0.7;
+  transition: opacity 0.15s, color 0.15s;
 }
 
 .hud-disclaimer .dz-close:hover { opacity: 1; color: var(--accent); }
+
+.hud-disclaimer p strong {
+  color: var(--accent);
+  font-weight: 600;
+}
 
 /* ============================================================
    Side HUD (metrics)
@@ -184,14 +198,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.metric-num {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  color: var(--accent);
 }
 
 .metric-label {
@@ -238,14 +244,6 @@ body {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 4px;
-}
-
-.panel-num {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: var(--accent);
 }
 
 .panel-title {
