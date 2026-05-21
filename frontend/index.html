@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Where is Nemo? — Planetary Point of Inaccessibility</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%2300d4ff'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <!-- Canvas Three.js a pantalla completa -->
+    <canvas id="scene"></canvas>
+
+    <!-- HUD: título y subtítulo arriba -->
+    <header class="hud-header">
+      <h1>Where is Nemo?</h1>
+      <p id="planet-subtitle" class="subtitle">— cargando catálogo —</p>
+    </header>
+
+    <!-- HUD lateral izquierdo: telemetría en vivo -->
+    <aside class="hud-side hud-left">
+      <div class="metric">
+        <span class="metric-label">Lat actual</span>
+        <span class="metric-value" id="current-lat">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Lon actual</span>
+        <span class="metric-value" id="current-lon">—</span>
+      </div>
+    </aside>
+
+    <!-- HUD lateral derecho: progreso + radio -->
+    <aside class="hud-side hud-right">
+      <div class="metric">
+        <span class="metric-label">Progreso</span>
+        <span class="metric-value" id="progress-pct">0.0%</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Radio Nemo</span>
+        <span class="metric-value" id="nemo-radius">— km</span>
+      </div>
+    </aside>
+
+    <!-- Panel principal (glassmorphism) -->
+    <section class="hud-panel">
+      <label class="field">
+        <span>Planeta</span>
+        <select id="planet-select"></select>
+      </label>
+
+      <label class="field" id="custom-upload-field" hidden>
+        <span>Máscara mar/tierra (PNG B/N)</span>
+        <input type="file" id="custom-mask" accept="image/png,image/jpeg" />
+      </label>
+
+      <div class="field" id="exo-search-field" hidden>
+        <span>Buscar exoplaneta (NASA)</span>
+        <input type="text" id="exo-search-input" placeholder="ej: TRAPPIST-1, Kepler-186" />
+        <ul id="exo-search-results" class="exo-results"></ul>
+      </div>
+
+      <button id="calc-btn" class="primary-btn">Calcular Punto Nemo</button>
+
+      <div class="progress-wrap">
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <p id="progress-text">Listo.</p>
+      </div>
+
+      <div id="result-box" class="result-box" hidden>
+        <h3>Punto Nemo</h3>
+        <p><span>Latitud:</span> <strong id="result-lat">—</strong></p>
+        <p><span>Longitud:</span> <strong id="result-lon">—</strong></p>
+        <p><span>Distancia a costa:</span> <strong id="result-d">—</strong></p>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
