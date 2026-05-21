@@ -1,99 +1,125 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Finding Nemo — Polo de Inaccesibilidad Planetario</title>
+    <title>Finding Nemo — Planetary Pole of Inaccessibility</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%2300d4ff'/%3E%3C/svg%3E" />
+          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,700;9..144,900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23ff5d3f'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <!-- Canvas Three.js a pantalla completa, siempre debajo de todo -->
     <canvas id="scene"></canvas>
 
-    <!-- Header (z-index 30) -->
-    <header class="hud-header">
-      <h1>Finding Nemo</h1>
-      <p class="subtitle">a visual animation for the nemo point calculation</p>
-      <p id="planet-subtitle" class="planet-subtitle">— cargando catálogo —</p>
-    </header>
-
-    <!-- Disclaimer dismissible (z-index 25) -->
-    <div id="disclaimer" class="hud-disclaimer" role="note">
-      <span class="dz-icon">ⓘ</span>
-      <span class="dz-text">
-        El <strong>Punto Nemo</strong> es el polo de inaccesibilidad: el
-        centro del círculo vacío más grande sobre la superficie. En cuerpos
-        sin océanos líquidos (Marte, Mercurio, Plutón…) usamos la frontera
-        disponible — elevación, albedo o lagos — como obstáculo equivalente.
-      </span>
-      <button id="disclaimer-close" class="dz-close" aria-label="Cerrar aviso">×</button>
+    <!-- Frame: top-left index number, top-right project tag -->
+    <div class="frame frame-top-left">
+      <span class="num">001</span>
+      <span class="tag">/&nbsp;PLANETARY POLE OF INACCESSIBILITY</span>
+    </div>
+    <div class="frame frame-top-right">
+      <span class="tag">FINDING NEMO</span>
+      <span class="num">v0.2</span>
     </div>
 
-    <!-- HUD lateral izquierdo: telemetría en vivo (z-index 20) -->
+    <!-- Hero title -->
+    <header class="hud-header">
+      <h1>Finding Nemo</h1>
+      <p class="subtitle">a visual animation of the nemo point calculation</p>
+      <p id="planet-subtitle" class="planet-subtitle">— loading catalogue —</p>
+    </header>
+
+    <!-- Dismissible disclaimer -->
+    <div id="disclaimer" class="hud-disclaimer" role="note">
+      <span class="dz-text">
+        The <strong>Nemo Point</strong> is the pole of inaccessibility — the
+        center of the largest empty circle on a body's surface. For worlds
+        without liquid oceans (Mars, Mercury, Pluto…) we use the natural
+        boundary available (elevation, albedo, lakes) as the equivalent obstacle.
+      </span>
+      <button id="disclaimer-close" class="dz-close" aria-label="Dismiss">×</button>
+    </div>
+
+    <!-- Left HUD: live coords -->
     <aside class="hud-side hud-left">
       <div class="metric">
-        <span class="metric-label">Lat actual</span>
+        <span class="metric-num">01</span>
+        <span class="metric-label">Current latitude</span>
         <span class="metric-value" id="current-lat">—</span>
       </div>
       <div class="metric">
-        <span class="metric-label">Lon actual</span>
+        <span class="metric-num">02</span>
+        <span class="metric-label">Current longitude</span>
         <span class="metric-value" id="current-lon">—</span>
       </div>
     </aside>
 
-    <!-- HUD lateral derecho: progreso + radio (z-index 20) -->
+    <!-- Right HUD: progress + radius -->
     <aside class="hud-side hud-right">
       <div class="metric">
-        <span class="metric-label">Progreso</span>
+        <span class="metric-num">03</span>
+        <span class="metric-label">Progress</span>
         <span class="metric-value" id="progress-pct">0.0%</span>
       </div>
       <div class="metric">
-        <span class="metric-label">Radio Nemo</span>
+        <span class="metric-num">04</span>
+        <span class="metric-label">Nemo radius</span>
         <span class="metric-value" id="nemo-radius">— km</span>
       </div>
     </aside>
 
-    <!-- Panel principal: bottom-left (z-index 20) -->
+    <!-- Control panel -->
     <section class="hud-panel">
+      <div class="panel-header">
+        <span class="panel-num">/&nbsp;05</span>
+        <span class="panel-title">Mission control</span>
+      </div>
+
       <label class="field">
-        <span>Planeta</span>
+        <span>Body</span>
         <select id="planet-select"></select>
       </label>
 
       <label class="field" id="custom-upload-field" hidden>
-        <span>Máscara mar/tierra (PNG B/N — blanco = obstáculo)</span>
+        <span>Custom mask (PNG B/W — white = boundary)</span>
         <input type="file" id="custom-mask" accept="image/png,image/jpeg" />
         <small class="hint">
-          Negro = zona de búsqueda · Blanco = límite que evitar.
+          Black pixels = search region · White pixels = obstacle to avoid.
         </small>
       </label>
 
       <div class="field" id="exo-search-field" hidden>
-        <span>Buscar exoplaneta (NASA)</span>
-        <input type="text" id="exo-search-input" placeholder="ej: TRAPPIST-1, Kepler-186" />
+        <span>Search exoplanet (NASA Archive)</span>
+        <input type="text" id="exo-search-input"
+               placeholder="e.g. TRAPPIST-1, Kepler-186" autocomplete="off" />
         <ul id="exo-search-results" class="exo-results"></ul>
+        <small class="hint" id="exo-note" hidden>
+          No surface maps exist for exoplanets — Earth's continental
+          distribution is used as a placeholder. Upload your own mask for
+          a custom search region.
+        </small>
       </div>
 
-      <button id="calc-btn" class="primary-btn">Iniciar Búsqueda</button>
+      <button id="calc-btn" class="primary-btn">
+        <span class="btn-num">→</span>
+        <span class="btn-label">Run search</span>
+      </button>
 
       <div class="progress-wrap">
         <div class="progress-bar"><div id="progress-fill"></div></div>
-        <p id="progress-text">Listo.</p>
+        <p id="progress-text">Ready.</p>
       </div>
 
       <div id="result-box" class="result-box" hidden>
-        <h3>Punto Nemo</h3>
-        <p><span>Latitud:</span> <strong id="result-lat">—</strong></p>
-        <p><span>Longitud:</span> <strong id="result-lon">—</strong></p>
-        <p><span>Distancia a "tierra":</span> <strong id="result-d">—</strong></p>
+        <h3>Nemo point</h3>
+        <p><span>Latitude</span><strong id="result-lat">—</strong></p>
+        <p><span>Longitude</span><strong id="result-lon">—</strong></p>
+        <p><span>Distance to boundary</span><strong id="result-d">—</strong></p>
       </div>
 
       <p class="footer-hint">
-        Arrastra el planeta con el ratón para rotarlo. Rueda = zoom.
+        Drag the body with the mouse to rotate · Wheel to zoom.
       </p>
     </section>
 
