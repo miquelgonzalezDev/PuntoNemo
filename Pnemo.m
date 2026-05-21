@@ -1,12 +1,9 @@
+%% Pnemo
+% Punto de entrada rápido al proyecto: ejecuta el cálculo del Punto Nemo
+% en la Tierra con los parámetros por defecto. Para más control, llamar
+% directamente a la función PuntoNemo o a los scripts demoTierra /
+% demoPlanetaPersonalizado.
 
-land = landmask(0,0)
-land
+[lat, lon, d] = PuntoNemo();
 
-land = landmask(0,0);
-land
-geoplot(lat,lon,"LineWidth",2)
-geobasemap streets
-lat0 = 45.4215;
-lon0 = -75.6972;
-r = 4;
-[lat,lon]
+fprintf('Punto Nemo (Tierra): %+.4f°, %+.4f°   d=%.1f km\n', lat, lon, d);

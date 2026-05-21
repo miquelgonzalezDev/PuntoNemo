@@ -1,13 +1,24 @@
-land = readgeotable("landareas.shp");
+%% CrearMapa
+% Utilidad de visualización: dibuja el mapa mundial con las áreas
+% terrestres rellenas y opcionalmente superpone un círculo y su centro.
+% No realiza cálculo del Punto Nemo (para eso usar PuntoNemo).
 
-lat0 = 41.56;
-lon0 = 5.6972;
-r = 1;
-[lat,lon] = scircle1(lat0,lon0,r);
+lat0 = 0;
+lon0 = 0;
+r    = 30;        % radio del círculo en grados
 
-figure
-geoplot(lat, lon, 'LineWidth', 2, 'DisplayName', 'Circular Region');
-hold on
+land = readgeotable('landareas.shp');
 
-geoplot(land,'DisplayName', 'Land Areas');
-[xq,yq] = meshgrid(min(lat):1:max(lat),min(lon):1:max(lon));
+figure('Name', 'CrearMapa', 'Color', 'w');
+geoaxes;
+geoplot(land, 'FaceColor', [0.85 0.85 0.7], 'EdgeColor', [0.4 0.4 0.4]);
+hold on;
+
+[latC, lonC] = scircle1(lat0, lon0, r);
+geoplot(latC, lonC, 'b-', 'LineWidth', 2, 'DisplayName', 'Región circular');
+geoplot(lat0, lon0, 'bp', 'MarkerSize', 14, 'MarkerFaceColor', 'b', ...
+        'DisplayName', 'Centro');
+
+geobasemap streets;
+title(sprintf('Mapa con círculo de radio %g° centrado en (%g°, %g°)', r, lat0, lon0));
+legend('Location','best');
