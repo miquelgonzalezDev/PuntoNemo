@@ -26,3 +26,9 @@ Thumbs.db
 # Datos en caché del proyecto MATLAB
 OGPRJECT/data/cached_coast.mat
 OGPRJECT/data/*.json
+
+# Intermediate Mollweide downloads (regenerable via scripts/build_epoch_maps.py)
+frontend/public/textures/_mollweide_tmp/
+
+# Mars MOLA temporary download (regenerable via scripts/build_mars_mask.py)
+frontend/public/textures/_mars_mola_temp.jpg
