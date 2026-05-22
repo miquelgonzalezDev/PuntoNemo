@@ -233,6 +233,10 @@ async function startCalculation() {
   ui.setCalculating(true);
   ui.showResult(null);
   ui.setProgress(0, 'extract');
+  // Auto-collapse the Mission Control panel so the planet takes the screen
+  // during the search. The user can re-open it with the chevron in the
+  // panel header. (On desktop the class has no visual effect.)
+  ui.setPanelCollapsed(true);
   sceneApi.beginCalculation();
 
   if (!activeMaskCachedData) {

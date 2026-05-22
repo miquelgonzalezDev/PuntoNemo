@@ -55,9 +55,16 @@
     </aside>
 
     <!-- Control panel (bottom-left) -->
-    <section class="hud-panel">
+    <section class="hud-panel" id="mission-panel">
       <div class="panel-header">
         <span class="panel-title">Mission control</span>
+        <button id="panel-toggle"
+                class="panel-toggle"
+                aria-label="Collapse / expand panel"
+                aria-expanded="true"
+                aria-controls="mission-panel">
+          <span class="chevron" aria-hidden="true">▾</span>
+        </button>
       </div>
 
       <!-- Live metrics, only visible on mobile (side HUDs are hidden there) -->

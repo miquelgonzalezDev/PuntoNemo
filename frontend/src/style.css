@@ -437,10 +437,30 @@ body {
 .panel-header {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 4px;
+}
+
+/* Collapse/expand toggle — only visible on mobile */
+.panel-toggle {
+  display: none;
+  background: transparent;
+  border: 0;
+  color: var(--fg-mute);
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 3px;
+  transition: color 0.15s, background 0.15s;
+}
+.panel-toggle:hover { color: var(--accent); background: rgba(255, 255, 255, 0.04); }
+.panel-toggle .chevron {
+  display: inline-block;
+  transition: transform 0.25s ease;
 }
 
 .panel-title {
@@ -756,9 +776,36 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
     /* Internal scroll so result-box never pushes off-screen */
     max-height: calc(100vh - 220px);
     overflow-y: auto;
+    transition: padding 0.22s ease, max-height 0.22s ease;
   }
   .hud-panel::-webkit-scrollbar { width: 4px; }
   .hud-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+  /* Collapse / expand toggle visible only on mobile */
+  .panel-toggle { display: inline-flex; align-items: center; }
+
+  /* Collapsed: header + live mini-metrics stay visible, everything else hides.
+     User keeps seeing lat/lon/progress while the canvas takes the screen. */
+  .hud-panel.collapsed {
+    padding: 14px 18px;
+    overflow: hidden;
+  }
+  .hud-panel.collapsed .field,
+  .hud-panel.collapsed .primary-btn,
+  .hud-panel.collapsed .progress-wrap,
+  .hud-panel.collapsed #result-box,
+  .hud-panel.collapsed .footer-hint {
+    display: none;
+  }
+  /* No bottom border on metrics when they're the last visible row */
+  .hud-panel.collapsed .panel-live-metrics {
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+  .hud-panel.collapsed .panel-toggle .chevron {
+    transform: rotate(180deg);
+  }
 
   .frame { font-size: 10px; }
 }

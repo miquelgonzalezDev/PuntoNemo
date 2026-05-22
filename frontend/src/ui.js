@@ -22,6 +22,8 @@ export function setupUI({
   const aboutOpen     = $('about-open');
   const aboutClose    = $('about-close');
   const aboutModal    = $('about-modal');
+  const panel         = $('mission-panel');
+  const panelToggle   = $('panel-toggle');
 
   // -- Dismissible disclaimer (persisted in localStorage). Key is versioned
   //    so that bumping it shows the disclaimer again to old users.
@@ -49,6 +51,16 @@ export function setupUI({
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && aboutModal && !aboutModal.hidden) hideAbout();
+  });
+
+  // -- Mission Control collapse toggle (mobile UX) --
+  function setCollapsed(on) {
+    if (!panel) return;
+    panel.classList.toggle('collapsed', !!on);
+    panelToggle?.setAttribute('aria-expanded', on ? 'false' : 'true');
+  }
+  panelToggle?.addEventListener('click', () => {
+    setCollapsed(!panel?.classList.contains('collapsed'));
   });
 
   // -- Planet change --
@@ -155,6 +167,9 @@ export function setupUI({
       if (labelEl) labelEl.textContent = on ? 'Computing…' : 'Run search';
       if (numEl)   numEl.textContent   = on ? '·' : '→';
     },
+
+    /** Programmatic collapse (used by main.js when a search starts). */
+    setPanelCollapsed: (on) => setCollapsed(on),
 
     showResult: (result) => {
       const box = $('result-box');
