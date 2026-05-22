@@ -13,10 +13,6 @@ dist/
 .vite/
 *.log
 
-# Texturas descargadas (se generan con scripts/download_textures.py)
-frontend/public/textures/*.jpg
-frontend/public/textures/*.png
-!frontend/public/textures/.gitkeep
 
 # IDE
 .idea/
