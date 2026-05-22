@@ -1,0 +1,8 @@
+# Cloudflare Pages — SPA fallback.
+# Anything not handled by a Pages Function or a static asset
+# falls back to index.html so client-side routes resolve.
+#
+# Functions at frontend/functions/api/* take priority over this rule,
+# so /api/exoplanets/search hits the function, not index.html.
+
+/*  /index.html  200

@@ -1,178 +1,195 @@
-# Where is Nemo? — Interactive Planetary Point of Inaccessibility
+# Finding Nemo — Interactive Planetary Pole of Inaccessibility
 
-App web interactiva que calcula y visualiza el **Punto Nemo** (el lugar
-de la superficie más alejado de tierra firme) en cualquier planeta:
-Tierra, Marte, Luna, Venus, Mercurio, Plutón, un PNG que tú subas, o un
-exoplaneta del **NASA Exoplanet Archive**.
+Single-page app that calculates and visualises the **Nemo Point** (the
+farthest point on a body's surface from any boundary) on any planet,
+moon, or custom mask. All the heavy lifting — Three.js 3D, the algorithm
+in a Web Worker, FileReader for custom masks, procedural exoplanet
+textures — happens **in the browser**.
+
+Live demo: <https://findingnemo.pages.dev> (after first deploy)
+
+## Architecture
 
 ```
-PuntoNemo/                  (raíz del repo, .git aquí)
-├── OGPRJECT/               proyecto MATLAB original (versión offline)
-├── frontend/               Vite + Three.js + Web Worker
-├── backend/                FastAPI (catálogo + búsqueda NASA)
-├── scripts/                descarga de texturas y generación de máscaras
-└── docker-compose.yml      modo producción (frontend + backend)
+PuntoNemo/
+├── OGPRJECT/                 ← Original MATLAB project (reference)
+├── backend/                  ← FastAPI, ONLY used for local dev
+│   └── app/                    (mirrors the Cloudflare Function below)
+├── frontend/                 ← What Cloudflare Pages deploys
+│   ├── functions/
+│   │   └── api/
+│   │       └── exoplanets/
+│   │           └── search.js  ← Edge Function: proxies NASA TAP
+│   ├── public/
+│   │   ├── _headers           ← CSP / HSTS / X-Frame-Options
+│   │   ├── _redirects         ← SPA fallback
+│   │   ├── data/planets.json  ← Static catalogue of 7 bodies
+│   │   └── textures/          ← .jpg + _mask.png for each body
+│   ├── src/
+│   │   ├── main.js            ← Entry point
+│   │   ├── scene.js           ← Three.js + OrbitControls + markers
+│   │   ├── nemo.worker.js     ← Algorithm (great-circle + early-exit)
+│   │   ├── ui.js              ← DOM bindings
+│   │   ├── planets.js         ← fetch /data/planets.json + NASA proxy
+│   │   ├── exoplanet-procedural.js  ← Procedural exoplanet maps
+│   │   └── style.css
+│   ├── package.json
+│   └── vite.config.js
+├── scripts/                  ← Texture/mask generators (Python, run locally)
+└── README.md
 ```
 
-## TL;DR
+### Why everything-on-the-edge
 
-```bash
-# 1. Texturas (~5 MB) — desde solarsystemscope.com y NASA
-python -m pip install -r scripts/requirements.txt
-python scripts/download_textures.py
+- **Catalogue**: `frontend/public/data/planets.json` is a static file. The
+  browser fetches it like any image. Zero backend.
+- **Heavy compute**: the Nemo Point algorithm runs in a Web Worker
+  inside the browser. No round-trips.
+- **3D visualisation**: Three.js renders client-side.
+- **Custom planets**: `FileReader` → hidden `<canvas>` → `ImageData` →
+  Web Worker. All local.
+- **Exoplanet search** *(the only thing that needs server help)*: NASA's
+  Exoplanet Archive TAP doesn't set CORS, so the browser can't call it
+  directly. **One** Cloudflare Pages Function (`frontend/functions/api/
+  exoplanets/search.js`) proxies the request at the edge.
 
-# 2. Backend (FastAPI, puerto 8000)
+That's the whole backend in production: a 70-line Edge Function on
+Cloudflare's network.
+
+## Deploy to Cloudflare Pages — step by step
+
+### Prerequisites
+
+1. Repo pushed to GitHub.
+2. Textures committed: `frontend/public/textures/*.jpg` and `*_mask.png`
+   (see `scripts/download_textures.py` if you need to regenerate them).
+
+### Cloudflare Pages setup
+
+1. Go to <https://dash.cloudflare.com/?to=/:account/pages> → **Create
+   application** → **Pages** → **Connect to Git** → choose your repo.
+2. **Build settings**:
+
+   | Field | Value |
+   |---|---|
+   | **Production branch** | `main` |
+   | **Framework preset** | `Vite` |
+   | **Build command** | `npm install && npm run build` |
+   | **Build output directory** | `dist` |
+   | **Root directory (advanced)** | `frontend` |
+
+3. **Environment variables**: none. The function proxies a public NASA
+   endpoint and doesn't need secrets.
+4. Click **Save and Deploy**. First build takes ~1 minute.
+
+Once green, your site is live at `https://<project-name>.pages.dev`.
+
+The Pages Function at `frontend/functions/api/exoplanets/search.js` is
+auto-detected and deployed alongside the static assets — accessible at
+`https://<project-name>.pages.dev/api/exoplanets/search?q=Kepler`.
+
+### Verification
+
+```
+https://<project-name>.pages.dev/                 → SPA (Earth visible, rotating)
+https://<project-name>.pages.dev/data/planets.json → catalogue JSON
+https://<project-name>.pages.dev/api/exoplanets/search?q=Kepler  → NASA-proxied JSON
+```
+
+If `/api/exoplanets/search` returns `502` → NASA TAP is misbehaving, try
+in a few seconds. If `504` → timeout (NASA is slow that moment).
+
+## Local development
+
+Two options.
+
+### Option A: Vite alone (works for everything except exoplanet search)
+
+```powershell
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+```
+
+This serves the SPA on :5173. The catalogue, textures, custom masks,
+Earth/Mars/Moon/Titan calculations, custom uploads — all work. The
+exoplanet search will fail (no proxy in dev).
+
+### Option B: Vite + FastAPI (full feature parity in dev)
+
+The `backend/` folder mirrors the Pages Function in Python, so you can
+test the exoplanet search locally.
+
+Two terminals:
+
+```powershell
+# Terminal 1 — backend on :8000
 cd backend
-python -m venv .venv && source .venv/Scripts/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# 3. Frontend (Vite, puerto 5173) — en otra terminal
+# Terminal 2 — frontend on :5173 (proxies /api/* to :8000)
 cd frontend
-npm install
 npm run dev
 ```
 
-Abre <http://localhost:5173>.
+Open <http://localhost:5173>. Vite proxies `/api/*` to FastAPI on
+:8000, which then proxies to NASA TAP.
 
----
+### Option C: Cloudflare-style dev (more authentic)
 
-## Arquitectura
-
-| Capa | Tecnología | Puerto dev | Función |
-|---|---|---|---|
-| **Frontend** | Vite + Three.js + Web Worker | `5173` | Escena 3D, UI, algoritmo en worker |
-| **Backend**  | FastAPI + httpx              | `8000` | Catálogo de planetas, proxy NASA TAP |
-| **Datos**    | JSON estático + texturas PNG/JPG | — | `backend/app/data/planets.json` y `frontend/public/textures/` |
-
-Vite hace **proxy** automático de `/api/*` al backend en `:8000`, así
-que el frontend puede usar `fetch('/api/planets')` sin tocar CORS.
-
-## Algoritmo (en el Web Worker)
-
-`frontend/src/nemo.worker.js`:
-
-1. La textura del planeta se acompaña de una **máscara B/N** (blanco = tierra,
-   negro = mar). En el cliente extraemos sus píxeles con `ctx.getImageData`.
-2. El worker separa los píxeles en dos conjuntos (océano vs tierra) y los
-   convierte a **vectores unitarios 3D** sobre la esfera.
-3. Para cada candidato oceánico, busca la **distancia angular mínima** a
-   cualquier punto de tierra (productos punto contra todos los vectores
-   de tierra) y se queda con el máximo global.
-4. **Early exit** clave: si la distancia parcial a la tierra ya es menor
-   que el mejor encontrado hasta ahora, el candidato no puede ganar y
-   abortamos su búsqueda → 10–100× más rápido en práctica.
-5. **Refinamiento sub-pixel** con grids locales que se reducen ×4 cada
-   iteración (4 niveles → precisión sub-kilométrica).
-6. El worker emite eventos `phase / progress / best / done` que el hilo
-   principal consume para mover marcadores y actualizar la UI sin bloquear
-   el render.
-
-## Escena 3D (`scene.js`)
-
-- `WebGLRenderer` con tone-mapping ACES y starfield procedural (3 000 puntos).
-- `MeshStandardMaterial` con textura difusa del planeta.
-- Conversión **lat/lon → Vector3** estándar (`(90-lat, lon+180)` en
-  esféricas).
-- 3 marcadores: punto azul que **sigue** la evaluación en curso, anillo
-  expansivo dorado en el **best so far**, y al terminar un **núcleo neón
-  pulsante** con un *beam* hacia fuera y el **círculo del área vacía**
-  dibujado como `LineLoop` sobre la esfera (small-circle en geometría
-  esférica).
-- La cámara se reposiciona suavemente para enfocar el best en cada
-  iteración usando `lerp` sobre el vector orbital.
-
-## Catálogo de planetas
-
-`backend/app/data/planets.json`:
-
-| ID | Nombre | Radio (km) | Origen de la máscara |
-|---|---|---|---|
-| `earth`   | Tierra   | 6 371   | Detección de azul en mapa de día |
-| `mars`    | Marte    | 3 389.5 | Brillo bajo umbral (océanos ficticios) |
-| `moon`    | Luna     | 1 737.4 | Mares lunares (maria, oscuros) |
-| `venus`   | Venus    | 6 051.8 | Llanuras bajas |
-| `mercury` | Mercurio | 2 439.7 | Planicies de impacto |
-| `pluto`   | Plutón   | 1 188.3 | Sputnik Planitia y compañía |
-
-Además del catálogo:
-- **PNG personalizado**: arrastra una máscara B/N (negro=océano).
-- **Exoplaneta NASA**: el buscador consulta el TAP del Exoplanet Archive
-  y rellena radio y nombre (la máscara cae a la de la Tierra como
-  visualización por defecto).
-
-## Ejecutar desde PyCharm
-
-Recomendado: una **Run Configuration** por servicio.
-
-### Backend — “Run/Debug Configurations → +” → **Python**
-- **Script path**: `<venv>/Scripts/uvicorn` (o `uvicorn` si está en PATH)
-- **Parameters**: `app.main:app --reload --port 8000`
-- **Working directory**: `backend/`
-- **Environment**: `PYTHONUNBUFFERED=1`
-
-> En **PyCharm Pro**: hay un template *FastAPI* que rellena esto.
-
-### Frontend — “Run/Debug Configurations → +” → **npm**
-- **package.json**: `frontend/package.json`
-- **Command**: `run`
-- **Scripts**: `dev`
-
-Con ambas config corriendo, PyCharm te marca cambios en JS en caliente
-(HMR) y reinicia uvicorn al guardar Python.
-
-### Alternativa Docker (un comando)
-
-```bash
-docker compose up --build
+```powershell
+cd frontend
+npm install -D wrangler          # one-time
+npm run build
+npx wrangler pages dev dist      # serves built site + Functions
 ```
 
-Frontend en `http://localhost:8080`, backend en `http://localhost:8000`.
+This serves the same code your prod deploy will run, including the
+Pages Function. No FastAPI needed.
 
-## Texturas
+## Generating planet textures
 
-Por licencia, no se commitean. El script las baja la primera vez:
+Textures are committed but you can regenerate them with:
 
-```bash
-python scripts/download_textures.py            # todas
-python scripts/download_textures.py --planet earth --force
+```powershell
+pip install pillow numpy
+python scripts/download_textures.py        # 6 bodies + Titan visual
+python scripts/build_earth_mask.py         # high-quality Earth mask from
+                                            # Natural Earth 10m vectors
+python scripts/build_mars_mask.py          # MOLA topographic-derived mask
+python scripts/build_titan_mask.py         # synthetic Titan lakes
+python scripts/build_titan_texture.py      # procedural Titan surface
 ```
 
-Genera un `<planet>.jpg` y un `<planet>_mask.png` en
-`frontend/public/textures/`.
+Output goes to `frontend/public/textures/`.
 
-Las texturas de solarsystemscope.com están bajo CC-BY 4.0 (atribuir
-[INOVE 2014](https://www.solarsystemscope.com/textures/)). El mapa de
-Plutón es NASA New Horizons (dominio público).
+## Security
 
-## API
+- **`_headers`**: CSP (`script-src 'self'`, no `unsafe-eval`),
+  `Strict-Transport-Security` preload, `X-Frame-Options: DENY`,
+  `Permissions-Policy` locked down, etc.
+- **`_redirects`**: SPA fallback. Functions take priority so `/api/*`
+  is never shadowed.
+- **Upload validation**: 8 MB max, MIME + extension whitelist,
+  4096×4096 source dimension cap, sanitised display names.
+- **XSS**: all user-facing strings go through `textContent` or
+  `createElement`. No `innerHTML` in the codebase.
+- **Edge Function**: input sanitised, query-quote escaped, 20s timeout
+  on the upstream NASA call.
 
-| Endpoint | Descripción |
-|---|---|
-| `GET /api/planets`             | Catálogo completo |
-| `GET /api/planets/{id}`        | Detalle planeta concreto |
-| `GET /api/exoplanets/search?q=K` | Búsqueda en NASA TAP (`pscomppars`) |
-| `GET /healthz`                  | Liveness probe |
+## The original MATLAB project
 
-Docs OpenAPI auto-generadas en `http://localhost:8000/docs`.
+[`OGPRJECT/`](OGPRJECT/) holds the first version — the offline MATLAB
+algorithm that validated the approach (~13 km error vs the published
+Earth Nemo Point). See [`OGPRJECT/README.md`](OGPRJECT/README.md).
 
-## El proyecto MATLAB original
+## Licence
 
-Está en [`OGPRJECT/`](OGPRJECT/). Es la primera versión, **offline**, que
-calcula el Punto Nemo con datos vectoriales (GeoJSON Natural Earth) y
-una optimización coarse-to-fine. Ver
-[`OGPRJECT/README.md`](OGPRJECT/README.md) para correrlo desde MATLAB.
+MIT. Planetary data:
 
-## Roadmap
-
-- [ ] Bloom postprocessing para el marcador final
-- [ ] Generación procedural de máscaras a partir del nombre del exoplaneta
-- [ ] WebGPU compute shader para distancia (cuando esté listo)
-- [ ] Histórico de cálculos en el panel
-- [ ] Comparar Punto Nemo en distintos planetas lado a lado
-
-## Licencia
-
-Código: MIT (ver `LICENSE` en `OGPRJECT/`).
-Datos planetarios: solarsystemscope.com (CC-BY 4.0), NASA (dominio público),
-NASA Exoplanet Archive (dominio público, citar IPAC/Caltech).
+- Textures: solarsystemscope.com (CC-BY 4.0), NASA/JPL (public domain).
+- Earth coastlines: Natural Earth (public domain).
+- Mars topography: NASA MOLA via Wikimedia (public domain).
+- Pluto map: New Horizons / NASA (public domain).
+- Exoplanet data: NASA Exoplanet Archive (IPAC/Caltech, public domain).

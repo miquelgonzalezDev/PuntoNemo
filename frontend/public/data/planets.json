@@ -1,0 +1,95 @@
+{
+  "planets": [
+    {
+      "id": "earth",
+      "name": "Earth",
+      "displayName": "Earth",
+      "radiusKm": 6371,
+      "texture": "/textures/earth.jpg",
+      "mask": "/textures/earth_mask.png",
+      "rotationPeriodH": 23.93,
+      "axialTiltDeg": 23.44,
+      "description": "Our planet. Known Nemo Point at 48.88°S, 123.39°W, ~2688 km from any land.",
+      "category": "rocky-with-liquid",
+      "hasLiquid": true
+    },
+    {
+      "id": "titan",
+      "name": "Titan",
+      "displayName": "Titan (Saturn moon)",
+      "radiusKm": 2574.7,
+      "texture": "/textures/titan.jpg",
+      "mask": "/textures/titan_mask.png",
+      "rotationPeriodH": 382.7,
+      "axialTiltDeg": 26.73,
+      "description": "Only known body besides Earth with stable surface lakes — liquid methane / ethane, mostly concentrated near the north pole (Kraken, Ligeia, Punga maria).",
+      "category": "moon-with-liquid",
+      "hasLiquid": true
+    },
+    {
+      "id": "mars",
+      "name": "Mars",
+      "displayName": "Mars",
+      "radiusKm": 3389.5,
+      "texture": "/textures/mars.jpg",
+      "mask": "/textures/mars_mask.png",
+      "rotationPeriodH": 24.62,
+      "axialTiltDeg": 25.19,
+      "description": "No surface liquid — we use the MOLA hypsometric map: low-elevation plains as the search area, highlands and mountains as the boundary.",
+      "category": "rocky",
+      "hasLiquid": false
+    },
+    {
+      "id": "moon",
+      "name": "Moon",
+      "displayName": "Moon",
+      "radiusKm": 1737.4,
+      "texture": "/textures/moon.jpg",
+      "mask": "/textures/moon_mask.png",
+      "rotationPeriodH": 655.7,
+      "axialTiltDeg": 6.68,
+      "description": "Lunar 'maria' (dark basaltic plains) act as the search area; bright highlands are the boundary.",
+      "category": "rocky",
+      "hasLiquid": false
+    },
+    {
+      "id": "venus",
+      "name": "Venus",
+      "displayName": "Venus",
+      "radiusKm": 6051.8,
+      "texture": "/textures/venus.jpg",
+      "mask": "/textures/venus_mask.png",
+      "rotationPeriodH": 5832.4,
+      "axialTiltDeg": 177.36,
+      "description": "Hypothetical Venus: lowlands as basin, tesserae and volcanic plateaus as boundary.",
+      "category": "rocky",
+      "hasLiquid": false
+    },
+    {
+      "id": "mercury",
+      "name": "Mercury",
+      "displayName": "Mercury",
+      "radiusKm": 2439.7,
+      "texture": "/textures/mercury.jpg",
+      "mask": "/textures/mercury_mask.png",
+      "rotationPeriodH": 1407.5,
+      "axialTiltDeg": 0.034,
+      "description": "Smooth impact plains as search area, cratered highlands as boundary.",
+      "category": "rocky",
+      "hasLiquid": false
+    },
+    {
+      "id": "pluto",
+      "name": "Pluto",
+      "displayName": "Pluto",
+      "radiusKm": 1188.3,
+      "texture": "/textures/pluto.jpg",
+      "mask": "/textures/pluto_mask.png",
+      "rotationPeriodH": 153.3,
+      "axialTiltDeg": 122.53,
+      "description": "Sputnik Planitia (the 'heart') and other icy basins as search area.",
+      "category": "dwarf",
+      "hasLiquid": false
+    }
+  ]
+}

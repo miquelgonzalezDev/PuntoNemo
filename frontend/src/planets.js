@@ -1,23 +1,37 @@
-// API client + utilidades de carga de planetas.
-// Las URLs /api/* las proxy-ea Vite a FastAPI en desarrollo.
+// Frontend data layer.
+//
+// - The planet catalogue is a STATIC file served by the same origin
+//   (/data/planets.json). No backend needed for that.
+// - The exoplanet search hits an edge function at /api/exoplanets/search
+//   (Cloudflare Pages Function in prod, FastAPI in local dev). We can't
+//   call NASA directly because their TAP service doesn't allow CORS.
 
-const API = '/api';
+let _planetCache = null;
+
+async function loadCatalogue() {
+  if (_planetCache) return _planetCache;
+  const r = await fetch('/data/planets.json', { cache: 'force-cache' });
+  if (!r.ok) throw new Error(`loadCatalogue: HTTP ${r.status}`);
+  const data = await r.json();
+  _planetCache = data.planets;
+  return _planetCache;
+}
 
 export async function fetchPlanets() {
-  const r = await fetch(`${API}/planets`);
-  if (!r.ok) throw new Error(`fetchPlanets: HTTP ${r.status}`);
-  const data = await r.json();
-  return data.planets;
+  return loadCatalogue();
 }
 
 export async function fetchPlanetById(id) {
-  const r = await fetch(`${API}/planets/${id}`);
-  if (!r.ok) throw new Error(`fetchPlanetById(${id}): HTTP ${r.status}`);
-  return r.json();
+  const planets = await loadCatalogue();
+  const p = planets.find((x) => x.id === id);
+  if (!p) throw new Error(`Planet "${id}" not found in catalogue`);
+  return p;
 }
 
 export async function searchExoplanets(q) {
-  const r = await fetch(`${API}/exoplanets/search?q=${encodeURIComponent(q)}&limit=20`);
+  const r = await fetch(
+    `/api/exoplanets/search?q=${encodeURIComponent(q)}&limit=20`,
+  );
   if (!r.ok) throw new Error(`searchExoplanets: HTTP ${r.status}`);
   return r.json();
 }
