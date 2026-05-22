@@ -307,14 +307,19 @@ body {
   letter-spacing: 0.02em;
 }
 
-.hud-header .planet-description {
-  font-size: 12px;
-  line-height: 1.5;
+/* Planet description appears inside the Mission Control panel, right
+   under the body selector. On mobile this is auto-hidden when the panel
+   collapses, so the long text never crowds the screen. */
+.planet-description-panel {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 12.5px;
+  line-height: 1.55;
   color: var(--fg-soft);
-  max-width: 620px;
-  margin: 6px auto 0;
-  letter-spacing: 0.01em;
-  opacity: 0.85;
+  padding: 8px 11px;
+  border-left: 2px solid var(--accent);
+  background: rgba(255, 93, 63, 0.05);
+  border-radius: 2px;
 }
 
 /* ============================================================
@@ -880,6 +885,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
     overflow: hidden;
   }
   .hud-panel.collapsed .field,
+  .hud-panel.collapsed .planet-description-panel,
   .hud-panel.collapsed .primary-btn,
   .hud-panel.collapsed .progress-wrap,
   .hud-panel.collapsed #result-box,
@@ -907,10 +913,6 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
   }
   .hud-header .subtitle { font-size: 10px; letter-spacing: 0.18em; }
   .hud-header .planet-subtitle { font-size: 12px; }
-
-  /* Description hidden on small screens — too much text for the
-     cramped header area. Same info reachable via the modal. */
-  .hud-header .planet-description { display: none; }
 
   /* Hide the right-side version tag and the left-side label text,
      but KEEP the "How it works ↗" button visible on the top-left. */
