@@ -76,11 +76,20 @@
         <input type="text" id="exo-search-input"
                placeholder="e.g. TRAPPIST-1, Kepler-186" autocomplete="off" />
         <ul id="exo-search-results" class="exo-results"></ul>
-        <small class="hint" id="exo-note" hidden>
-          No surface maps exist for exoplanets — Earth's continental
-          distribution is used as a placeholder. Upload your own mask for
-          a custom search region.
-        </small>
+        <div class="exo-warning">
+          <span class="exo-warn-tag">/&nbsp; synthetic visualisation</span>
+          <p>
+            We have <strong>no real surface maps</strong> for exoplanets.
+            The texture you see is procedurally generated from the planet's
+            temperature, radius and name — the Nemo point is computed on
+            this <strong>fictional terrain</strong>, not real geography.
+          </p>
+          <p>
+            If you have an actual B/W scan or mask of an exoplanet, pick
+            <strong>"Custom planet (PNG mask)"</strong> from the dropdown
+            and upload it instead.
+          </p>
+        </div>
       </div>
 
       <button id="calc-btn" class="primary-btn">

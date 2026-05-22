@@ -17,12 +17,16 @@ export function setupUI({
   const exoField      = $('exo-search-field');
   const exoInput      = $('exo-search-input');
   const exoResultsEl  = $('exo-search-results');
-  const exoNote       = $('exo-note');
   const disclaimer    = $('disclaimer');
   const dismissBtn    = $('disclaimer-close');
 
-  // -- Dismissible disclaimer (persisted in localStorage) --
-  const DISMISS_KEY = 'nemo:disclaimer:hidden';
+  // -- Dismissible disclaimer (persisted in localStorage). Key is versioned
+  //    so that bumping it shows the disclaimer again to old users.
+  const DISMISS_KEY = 'nemo:disclaimer-v3:hidden';
+  // Also clean up older keys to avoid littering localStorage forever
+  for (const k of ['nemo:disclaimer:hidden', 'nemo:disclaimer-v2:hidden']) {
+    localStorage.removeItem(k);
+  }
   if (localStorage.getItem(DISMISS_KEY) === '1') {
     disclaimer?.classList.add('hidden');
   }
@@ -36,7 +40,6 @@ export function setupUI({
     const v = select.value;
     customField.hidden = v !== '__custom__';
     exoField.hidden    = v !== '__exoplanet__';
-    exoNote.hidden     = v !== '__exoplanet__';
     if (v === '__custom__' || v === '__exoplanet__') return;
     onPlanetChange && onPlanetChange(v);
   });
