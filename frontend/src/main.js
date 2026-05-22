@@ -6,6 +6,7 @@ import { setupUI }     from './ui.js';
 import {
   fetchPlanets, fetchPlanetById, searchExoplanets, loadMaskImageData,
 } from './planets.js';
+import { generateExoplanetVisuals } from './exoplanet-procedural.js';
 
 const canvas = document.getElementById('scene');
 const sceneApi = createScene(canvas);
@@ -112,27 +113,29 @@ function readFileToImageData(file, maxSize = 1024) {
 }
 
 async function loadExoplanet(planet) {
-  // No real surface maps exist for exoplanets — we visualise as Earth and
-  // make that explicit in the UI.
-  const fallback = await fetchPlanetById('earth');
+  // No real surface maps exist for exoplanets — we synthesise one
+  // (procedural, seeded by name) so each one gets a distinctive look
+  // tied to its temperature and radius.
   const radius = planet.radiusKm
     || (planet.radiusEarth ? planet.radiusEarth * 6371 : 6371);
+  const visuals = generateExoplanetVisuals(planet);
   await usePlanet({
     id: `exo:${planet.name}`,
     name: planet.name,
     displayName: planet.name,
     radiusKm: radius,
-    texture: fallback.texture,
-    mask:    fallback.mask,
+    texture: visuals.textureDataUrl,
+    mask:    visuals.maskDataUrl,
     rotationPeriodH: 24,
   });
-  // Show meta in subtitle
   const meta = [
     planet.radiusEarth ? `R = ${planet.radiusEarth.toFixed(2)} R⊕` : null,
     planet.eqTempK     ? `T = ${planet.eqTempK.toFixed(0)} K`      : null,
     planet.discoveryYear,
   ].filter(Boolean).join(' · ');
-  ui.setPlanetSubtitle(`${planet.name}${meta ? ' · ' + meta : ''} · placeholder map`);
+  ui.setPlanetSubtitle(
+    `${planet.name}${meta ? ' · ' + meta : ''} · procedural (${visuals.type})`
+  );
 }
 
 // === Nemo calculation ===
