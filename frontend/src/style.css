@@ -72,7 +72,7 @@ body {
    ============================================================ */
 .hud-header {
   position: fixed;
-  top: 64px;
+  top: 28px;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -86,10 +86,11 @@ body {
   font-variation-settings: 'opsz' 144;
   font-size: clamp(46px, 7.2vw, 96px);
   font-weight: 500;
-  line-height: 0.92;
+  line-height: 1.02;
   letter-spacing: -0.02em;
   color: var(--fg);
-  margin-bottom: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 6px;
 }
 
 .hud-header .subtitle {

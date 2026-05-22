@@ -36,11 +36,17 @@ export function createScene(canvas) {
   controls.autoRotate    = true;
   controls.autoRotateSpeed = 0.35;
 
-  // ---- Luces ----
-  const sun = new THREE.DirectionalLight(0xfff2dd, 1.8);
-  sun.position.set(4, 2, 5);
+  // ---- Iluminación ----
+  // Queremos que la cara del planeta que mira al usuario esté siempre bien
+  // iluminada, sin terminadores duros. Combinamos:
+  //   - DirectionalLight que sigue a la cámara (frame a frame)
+  //   - HemisphereLight para suavizar la sombra
+  //   - AmbientLight de relleno
+  const sun = new THREE.DirectionalLight(0xfff4e0, 1.05);
   scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x2a3850, 0.55));
+  const hemi = new THREE.HemisphereLight(0xb6cdff, 0x352a22, 0.6);
+  scene.add(hemi);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
 
   // ---- Grupos jerárquicos ----
   const planetGroup  = new THREE.Group();   // contiene el planeta y los markers
@@ -101,6 +107,10 @@ export function createScene(canvas) {
 
     // OrbitControls update (damping + autoRotate)
     controls.update();
+
+    // La direccional sigue a la cámara para que el hemisferio visible
+    // siempre esté iluminado (el "sol" se mueve con el observador).
+    sun.position.copy(camera.position).multiplyScalar(2);
 
     // Si hay "best" activo y el usuario NO está arrastrando, rotamos el
     // grupo del planeta para acercar el best al frente de la cámara.
@@ -178,7 +188,13 @@ export function createScene(canvas) {
     if (tex) tex.colorSpace = THREE.SRGBColorSpace;
     const geom = new THREE.SphereGeometry(PLANET_DISPLAY_RADIUS, 96, 96);
     const mat  = new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.92, metalness: 0.0,
+      map: tex,
+      roughness: 0.92,
+      metalness: 0.0,
+      // Boost the albedo a bit so the cara visible no se ve oscura cuando
+      // la textura es de tonos bajos (Plutón, Marte, exoplanetas fríos).
+      emissive: 0x080808,
+      emissiveIntensity: 0.3,
     });
     planetMesh = new THREE.Mesh(geom, mat);
     planetGroup.add(planetMesh);
