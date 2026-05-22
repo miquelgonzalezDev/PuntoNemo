@@ -493,6 +493,85 @@ body {
   margin-top: 2px;
 }
 
+/* === Custom planet builder form === */
+.custom-form-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.sub-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sub-field > span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--fg-mute);
+  font-weight: 500;
+}
+
+.sub-field input[type="text"],
+.sub-field input[type="number"] {
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide the spinner buttons on number inputs in WebKit (cleaner look) */
+.sub-field input[type="number"]::-webkit-outer-spin-button,
+.sub-field input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.sub-field input[type="number"] { -moz-appearance: textfield; }
+
+.sub-field-file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.sub-field-file > span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--fg-mute);
+  font-weight: 500;
+}
+
+.required-mark {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Secondary primary-btn variant (outline-ish, less aggressive than main CTA) */
+.primary-btn-secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+}
+.primary-btn-secondary:hover {
+  background: rgba(255, 93, 63, 0.1);
+  filter: none;
+}
+.primary-btn-secondary .btn-num { color: var(--accent); }
+.primary-btn-secondary[disabled] {
+  border-color: var(--border);
+  color: var(--fg-mute);
+}
+.primary-btn-secondary[disabled] .btn-num { color: var(--fg-mute); }
+
 /* Exoplanet synthetic-map warning */
 .exo-warning {
   margin-top: 10px;

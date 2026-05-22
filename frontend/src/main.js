@@ -12,7 +12,8 @@ const canvas = document.getElementById('scene');
 const sceneApi = createScene(canvas);
 const ui = setupUI({
   onPlanetChange: (id) => loadPlanet(id),
-  onCustomMask:   (file) => loadCustomFromFile(file),
+  onCustomMask:   (maskFile, texFile, params) =>
+                    loadCustomFromFile(maskFile, texFile, params),
   onCalculate:    () => startCalculation(),
   onExoSearch:    (q) => searchExoplanets(q),
   onExoPick:      (p) => loadExoplanet(p),
@@ -66,6 +67,7 @@ async function usePlanet(p) {
 //   - source dimensions capped at MAX_SRC_DIM × MAX_SRC_DIM (decoder bombs)
 //   - sanitised displayName (only the basename, no path / no HTML chars)
 //   - canvas operations wrapped in try/catch
+//   - radius / rotation clamped to physically sensible ranges
 const MAX_BYTES   = 8 * 1024 * 1024;          // 8 MB
 const MAX_SRC_DIM = 4096;                     // source image max edge
 const MAX_PIXELS  = 16 * 1024 * 1024;         // also cap total area (16 MP)
@@ -73,31 +75,67 @@ const MAX_OUT_DIM = 1024;                     // output downsample target
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_EXTS  = /\.(jpe?g|png|webp)$/i;
 
-async function loadCustomFromFile(file) {
-  if (!file) return;
+// Sane physical bounds for a custom planet.
+const RADIUS_MIN_KM    = 100;        // ~Pallas-sized
+const RADIUS_MAX_KM    = 100_000;    // larger than any gas giant in our system
+const RADIUS_DEFAULT   = 6371;       // Earth
+const ROTATION_MIN_H   = 0.1;
+const ROTATION_MAX_H   = 10_000;
+const ROTATION_DEFAULT = 24;
+
+/**
+ * Loads a user-built custom planet.
+ *
+ * @param {File} maskFile      The B/W mask PNG (required).
+ * @param {File|null} texFile  Optional separate colour texture; if null,
+ *                             the mask is used as the visual too.
+ * @param {object} params      { name, radiusKm, rotationPeriodH }
+ */
+async function loadCustomFromFile(maskFile, texFile = null, params = {}) {
+  if (!maskFile) return;
   try {
-    validateUploadOrThrow(file);
+    validateUploadOrThrow(maskFile);
+    if (texFile) validateUploadOrThrow(texFile);
+
     ui.setPlanetSubtitle('Processing image…');
-    const { dataUrl, imageData } = await readFileToImageData(file);
+    const mask = await readFileToImageData(maskFile);
+    let textureDataUrl = mask.dataUrl;
+    if (texFile) {
+      const tex = await readFileToImageData(texFile);
+      textureDataUrl = tex.dataUrl;
+    }
+
+    const displayName = sanitiseDisplayName(params.name || maskFile.name);
+    const radiusKm    = clampNumber(
+      params.radiusKm, RADIUS_DEFAULT, RADIUS_MIN_KM, RADIUS_MAX_KM,
+    );
+    const rotationPeriodH = clampNumber(
+      params.rotationPeriodH, ROTATION_DEFAULT, ROTATION_MIN_H, ROTATION_MAX_H,
+    );
+
     const custom = {
       id: '__custom__',
       name: 'Custom planet',
-      displayName: sanitiseDisplayName(file.name),
-      radiusKm: 6371,
-      texture: dataUrl,
-      mask:    dataUrl,
-      rotationPeriodH: 24,
+      displayName,
+      radiusKm,
+      rotationPeriodH,
+      texture: textureDataUrl,
+      mask:    mask.dataUrl,
     };
-    activeMaskCachedData = imageData;
+    activeMaskCachedData = mask.imageData;
     await usePlanet(custom);
-    activeMaskCachedData = imageData;
+    activeMaskCachedData = mask.imageData;     // usePlanet would have reset it
   } catch (e) {
-    // We surface the error gracefully (subtitle + UI) and never throw out
-    // of the async event handler so the SPA can recover.
     console.warn('[upload]', e);
     ui.setPlanetSubtitle('Could not load image: ' + e.message);
     ui.showResult(null);
   }
+}
+
+function clampNumber(value, fallback, lo, hi) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(lo, Math.min(hi, n));
 }
 
 /** Validate the File object up-front. Throws on rejection. */

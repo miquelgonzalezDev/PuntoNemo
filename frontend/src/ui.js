@@ -14,6 +14,11 @@ export function setupUI({
   const calcBtn       = $('calc-btn');
   const customField   = $('custom-upload-field');
   const customInput   = $('custom-mask');
+  const customTexture = $('custom-texture');
+  const customName    = $('custom-name');
+  const customRadius  = $('custom-radius');
+  const customRotation= $('custom-rotation');
+  const customLoadBtn = $('custom-load-btn');
   const exoField      = $('exo-search-field');
   const exoInput      = $('exo-search-input');
   const exoResultsEl  = $('exo-search-results');
@@ -72,10 +77,27 @@ export function setupUI({
     onPlanetChange && onPlanetChange(v);
   });
 
-  customInput.addEventListener('change', () => {
-    const f = customInput.files?.[0];
-    if (f && onCustomMask) onCustomMask(f);
+  // --- Custom planet builder ---
+  // Enable the "Build planet" button only when a mask file is selected.
+  function refreshCustomLoadState() {
+    if (!customLoadBtn) return;
+    customLoadBtn.disabled = !customInput?.files?.length;
+  }
+  customInput?.addEventListener('change', refreshCustomLoadState);
+  // Clicking "Build planet" gathers every form value and the file(s)
+  // and hands them off to main.js.
+  customLoadBtn?.addEventListener('click', () => {
+    const maskFile = customInput.files?.[0];
+    if (!maskFile || !onCustomMask) return;
+    const texFile = customTexture?.files?.[0] || null;
+    const params = {
+      name:          customName?.value.trim() || '',
+      radiusKm:      parseFloat(customRadius?.value),
+      rotationPeriodH: parseFloat(customRotation?.value),
+    };
+    onCustomMask(maskFile, texFile, params);
   });
+  refreshCustomLoadState();
 
   calcBtn.addEventListener('click', () => {
     if (onCalculate) onCalculate();
