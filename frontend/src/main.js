@@ -59,56 +59,140 @@ async function usePlanet(p) {
 }
 
 // === Custom planet upload (explicit FileReader flow) ===
+//
+// Hardening notes:
+//   - file size capped at MAX_BYTES (denial-of-service)
+//   - MIME whitelist + extension whitelist
+//   - source dimensions capped at MAX_SRC_DIM × MAX_SRC_DIM (decoder bombs)
+//   - sanitised displayName (only the basename, no path / no HTML chars)
+//   - canvas operations wrapped in try/catch
+const MAX_BYTES   = 8 * 1024 * 1024;          // 8 MB
+const MAX_SRC_DIM = 4096;                     // source image max edge
+const MAX_PIXELS  = 16 * 1024 * 1024;         // also cap total area (16 MP)
+const MAX_OUT_DIM = 1024;                     // output downsample target
+const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_EXTS  = /\.(jpe?g|png|webp)$/i;
+
 async function loadCustomFromFile(file) {
   if (!file) return;
   try {
+    validateUploadOrThrow(file);
     ui.setPlanetSubtitle('Processing image…');
-    const { dataUrl, imageData } = await readFileToImageData(file, 1024);
+    const { dataUrl, imageData } = await readFileToImageData(file);
     const custom = {
       id: '__custom__',
       name: 'Custom planet',
-      displayName: file.name.replace(/\.[a-z]+$/i, ''),
-      radiusKm: 6371,                  // default to Earth-sized
-      texture: dataUrl,                // visual = the uploaded image
-      mask:    dataUrl,                // and also the mask
+      displayName: sanitiseDisplayName(file.name),
+      radiusKm: 6371,
+      texture: dataUrl,
+      mask:    dataUrl,
       rotationPeriodH: 24,
     };
     activeMaskCachedData = imageData;
     await usePlanet(custom);
     activeMaskCachedData = imageData;
   } catch (e) {
+    // We surface the error gracefully (subtitle + UI) and never throw out
+    // of the async event handler so the SPA can recover.
+    console.warn('[upload]', e);
     ui.setPlanetSubtitle('Could not load image: ' + e.message);
+    ui.showResult(null);
   }
 }
 
+/** Validate the File object up-front. Throws on rejection. */
+function validateUploadOrThrow(file) {
+  if (!file || typeof file !== 'object') {
+    throw new Error('No file selected');
+  }
+  if (typeof file.size === 'number' && file.size > MAX_BYTES) {
+    throw new Error(
+      `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). ` +
+      `Maximum allowed: ${(MAX_BYTES / 1024 / 1024).toFixed(0)} MB.`
+    );
+  }
+  if (typeof file.size === 'number' && file.size < 64) {
+    throw new Error('File is suspiciously small or empty');
+  }
+  // MIME (some browsers report 'application/octet-stream' so we also
+  // fall back to the extension)
+  const ext = (file.name || '').match(ALLOWED_EXTS);
+  if (!ALLOWED_MIMES.has(file.type) && !ext) {
+    throw new Error('Unsupported format. Only PNG, JPEG or WebP are allowed.');
+  }
+}
+
+/** Sanitise the file name we display in the UI. */
+function sanitiseDisplayName(name) {
+  if (typeof name !== 'string') return 'Custom planet';
+  // Strip directory traversals (some browsers include fakepath etc.)
+  const base = name.split(/[\\/]/).pop() || 'Custom planet';
+  // Drop extension, collapse weird chars, limit length
+  return base
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[^\p{L}\p{N}\s_\-.]/gu, '_')
+    .slice(0, 64) || 'Custom planet';
+}
+
 /**
- * FileReader → Image → hidden canvas → ImageData (the explicit pipeline
- * required for an arbitrary user upload).
+ * FileReader → Image → hidden canvas → ImageData.
+ *
+ * Validates dimensions ANY time we have new information (after decode,
+ * before drawing), and wraps the canvas ops in try/catch so a corrupt
+ * file just rejects instead of crashing the SPA.
  */
-function readFileToImageData(file, maxSize = 1024) {
+function readFileToImageData(file, maxSize = MAX_OUT_DIM) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('FileReader failed'));
+    reader.onabort = () => reject(new Error('File read aborted'));
     reader.onload = (ev) => {
-      const dataUrl = ev.target.result;
+      const dataUrl = ev.target?.result;
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+        reject(new Error('Not a valid image payload'));
+        return;
+      }
       const img = new Image();
-      img.onerror = () => reject(new Error('Image decode failed'));
+      img.onerror = () => reject(new Error('Image decode failed (corrupt file?)'));
       img.onload = () => {
-        let w = img.naturalWidth, h = img.naturalHeight;
-        if (Math.max(w, h) > maxSize) {
-          const k = maxSize / Math.max(w, h);
-          w = Math.round(w * k);
-          h = Math.round(h * k);
+        try {
+          const sw = img.naturalWidth, sh = img.naturalHeight;
+          if (sw < 1 || sh < 1) throw new Error('Image has zero dimension');
+          if (sw > MAX_SRC_DIM || sh > MAX_SRC_DIM) {
+            throw new Error(
+              `Image too large (${sw}×${sh}). Max allowed: ${MAX_SRC_DIM}×${MAX_SRC_DIM}.`
+            );
+          }
+          if (sw * sh > MAX_PIXELS) {
+            throw new Error(
+              `Image area too large (${(sw * sh / 1e6).toFixed(1)} MP). ` +
+              `Max: ${(MAX_PIXELS / 1e6).toFixed(0)} MP.`
+            );
+          }
+          let w = sw, h = sh;
+          if (Math.max(w, h) > maxSize) {
+            const k = maxSize / Math.max(w, h);
+            w = Math.round(w * k);
+            h = Math.round(h * k);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) throw new Error('Canvas 2D context unavailable');
+          ctx.drawImage(img, 0, 0, w, h);
+          const imageData = ctx.getImageData(0, 0, w, h);
+          resolve({ dataUrl, imageData });
+        } catch (drawErr) {
+          reject(drawErr instanceof Error ? drawErr : new Error(String(drawErr)));
         }
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve({ dataUrl, imageData: ctx.getImageData(0, 0, w, h) });
       };
       img.src = dataUrl;
     };
-    reader.readAsDataURL(file);
+    try {
+      reader.readAsDataURL(file);
+    } catch (readErr) {
+      reject(readErr instanceof Error ? readErr : new Error(String(readErr)));
+    }
   });
 }
 

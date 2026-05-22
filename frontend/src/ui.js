@@ -74,26 +74,27 @@ export function setupUI({
   exoInput.addEventListener('input', () => {
     clearTimeout(exoTimer);
     const q = exoInput.value.trim();
-    if (q.length < 2) { exoResultsEl.innerHTML = ''; return; }
+    if (q.length < 2) { clearChildren(exoResultsEl); return; }
     exoTimer = setTimeout(async () => {
       try {
-        exoResultsEl.innerHTML = '<li class="exo-meta">Searching…</li>';
+        replaceWithStatusMessage(exoResultsEl, 'Searching…');
         const data = await onExoSearch(q);
         renderExoResults(exoResultsEl, data.results, (p) => {
           onExoPick && onExoPick(p);
           // Close the results list and clear input after a successful pick
-          exoResultsEl.innerHTML = '';
+          clearChildren(exoResultsEl);
           exoInput.value = '';
         });
       } catch (e) {
-        exoResultsEl.innerHTML = `<li class="exo-meta">Error: ${e.message}</li>`;
+        // XSS-safe: never interpolate e.message into innerHTML
+        replaceWithStatusMessage(exoResultsEl, `Error: ${e.message}`);
       }
     }, 350);
   });
 
   return {
     setPlanetCatalog: (planets) => {
-      select.innerHTML = '';
+      clearChildren(select);
       for (const p of planets) {
         const o = document.createElement('option');
         o.value = p.id;
@@ -158,24 +159,48 @@ export function setupUI({
 }
 
 function renderExoResults(ul, results, onClick) {
-  ul.innerHTML = '';
+  // Use createElement + textContent everywhere — exoplanet names come from
+  // a third-party API (NASA TAP). They're unlikely to contain HTML but
+  // we treat them as untrusted to defend against an upstream compromise
+  // and to stay XSS-safe by construction.
+  clearChildren(ul);
   if (!results || results.length === 0) {
-    ul.innerHTML = '<li class="exo-meta">No results</li>';
+    replaceWithStatusMessage(ul, 'No results');
     return;
   }
   for (const r of results) {
     const li = document.createElement('li');
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'exo-name';
+    nameSpan.textContent = String(r.name ?? '—');
+
+    const metaSpan = document.createElement('span');
+    metaSpan.className = 'exo-meta';
     const meta = [
-      r.radiusEarth ? `R⊕=${r.radiusEarth.toFixed(2)}` : null,
-      r.eqTempK     ? `T=${r.eqTempK.toFixed(0)}K`     : null,
-      r.discoveryYear,
+      r.radiusEarth ? `R⊕=${Number(r.radiusEarth).toFixed(2)}` : null,
+      r.eqTempK     ? `T=${Number(r.eqTempK).toFixed(0)}K`     : null,
+      r.discoveryYear ? String(r.discoveryYear) : null,
     ].filter(Boolean).join(' · ');
-    li.innerHTML = `
-      <span class="exo-name">${r.name}</span>
-      <span class="exo-meta">${meta}</span>`;
+    metaSpan.textContent = meta;
+
+    li.appendChild(nameSpan);
+    li.appendChild(metaSpan);
     li.addEventListener('click', () => onClick(r));
     ul.appendChild(li);
   }
+}
+
+/** Replaces a list's children with a single <li class="exo-meta"> message. */
+function replaceWithStatusMessage(ul, text) {
+  clearChildren(ul);
+  const li = document.createElement('li');
+  li.className = 'exo-meta';
+  li.textContent = String(text);
+  ul.appendChild(li);
+}
+
+function clearChildren(el) {
+  while (el && el.firstChild) el.removeChild(el.firstChild);
 }
 
 function formatLat(lat) {
