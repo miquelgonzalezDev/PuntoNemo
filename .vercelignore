@@ -1,0 +1,15 @@
+# Things Vercel must NOT see — they belong on Render or are local-only.
+backend/
+OGPRJECT/
+scripts/
+docker-compose.yml
+netlify.toml
+*.md
+
+# Local artifacts
+.git/
+.idea/
+.vscode/
+node_modules/
+__pycache__/
+*.log

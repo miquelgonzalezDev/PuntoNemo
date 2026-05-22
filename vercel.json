@@ -5,7 +5,6 @@
   "framework": "vite",
   "cleanUrls": true,
   "trailingSlash": false,
-  "_comment_routing": "All /api/* requests are caught by api/[...path].js (Edge Function) which reads BACKEND_URL from Vercel env vars and proxies the call. The Edge Function takes priority over rewrites, so the SPA fallback only triggers for non-/api paths. The backend hostname is NEVER committed to the repo.",
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
