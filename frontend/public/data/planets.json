@@ -14,6 +14,19 @@
       "hasLiquid": true
     },
     {
+      "id": "europa",
+      "name": "Europa",
+      "displayName": "Europa (Jupiter moon)",
+      "radiusKm": 1560.8,
+      "texture": "/textures/europa.jpg",
+      "mask": "/textures/europa_mask.png",
+      "rotationPeriodH": 85.2,
+      "axialTiltDeg": 0.1,
+      "description": "Has a global subsurface ocean of liquid water under a crust of ice. The dark lineae (cracks) are where briny water from below seeps to the surface — we treat them as the 'ocean' equivalent for the algorithm.",
+      "category": "moon-with-liquid",
+      "hasLiquid": true
+    },
+    {
       "id": "titan",
       "name": "Titan",
       "displayName": "Titan (Saturn moon)",
@@ -27,6 +40,19 @@
       "hasLiquid": true
     },
     {
+      "id": "pleistocene",
+      "name": "Earth (Pleistocene)",
+      "displayName": "Earth — Pleistocene (21 ka)",
+      "radiusKm": 6371,
+      "texture": "/textures/pleistocene.jpg",
+      "mask": "/textures/pleistocene_mask.png",
+      "rotationPeriodH": 23.93,
+      "axialTiltDeg": 23.44,
+      "description": "Last Glacial Maximum, 21,000 years ago. Massive Laurentide and Fennoscandian ice sheets, sea level ~120 m lower than today, Beringia and Sundaland exposed.",
+      "category": "rocky-with-liquid",
+      "hasLiquid": true
+    },
+    {
       "id": "cretaceous",
       "name": "Earth (Cretaceous)",
       "displayName": "Earth — Cretaceous (120 Ma)",
@@ -35,7 +61,46 @@
       "mask": "/textures/cretaceous_mask.png",
       "rotationPeriodH": 23.93,
       "axialTiltDeg": 23.44,
-      "description": "Earth in the Aptian Age, mid-Cretaceous — high sea levels, Gondwana splitting apart, dinosaurs roaming. Equirectangular paleogeographic reconstruction.",
+      "description": "Aptian Age, mid-Cretaceous. High sea levels, Western Interior Seaway floods central N. America, Atlantic just opening, no ice caps.",
+      "category": "rocky-with-liquid",
+      "hasLiquid": true
+    },
+    {
+      "id": "triassic_pangea",
+      "name": "Earth (Triassic Pangea)",
+      "displayName": "Earth — Pangea (250 Ma)",
+      "radiusKm": 6371,
+      "texture": "/textures/triassic_pangea.jpg",
+      "mask": "/textures/triassic_pangea_mask.png",
+      "rotationPeriodH": 23.93,
+      "axialTiltDeg": 23.44,
+      "description": "Olenekian Age, Early Triassic. The supercontinent Pangea — every landmass merged into one — surrounded by the global Panthalassa Ocean.",
+      "category": "rocky-with-liquid",
+      "hasLiquid": true
+    },
+    {
+      "id": "devonian",
+      "name": "Earth (Devonian)",
+      "displayName": "Earth — Devonian (370 Ma)",
+      "radiusKm": 6371,
+      "texture": "/textures/devonian.jpg",
+      "mask": "/textures/devonian_mask.png",
+      "rotationPeriodH": 23.93,
+      "axialTiltDeg": 23.44,
+      "description": "Famennian Age, Late Devonian. Laurussia and Gondwana drifting toward collision. First forests, first tetrapods crawling onto land.",
+      "category": "rocky-with-liquid",
+      "hasLiquid": true
+    },
+    {
+      "id": "cambrian",
+      "name": "Earth (Cambrian)",
+      "displayName": "Earth — Cambrian (510 Ma)",
+      "radiusKm": 6371,
+      "texture": "/textures/cambrian.jpg",
+      "mask": "/textures/cambrian_mask.png",
+      "rotationPeriodH": 23.93,
+      "axialTiltDeg": 23.44,
+      "description": "Mid-Cambrian. Gondwana straddles the south pole, Laurentia near the equator, mostly small continents. Cambrian explosion of multicellular life in shallow seas.",
       "category": "rocky-with-liquid",
       "hasLiquid": true
     },

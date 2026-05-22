@@ -67,6 +67,13 @@ CATALOG: list[Texture] = [
             'https://commons.wikimedia.org/wiki/Special:FilePath/'
             'Rectilinear%20Paleographic%20Map%20of%20Earth%2C%20120%20Ma%20%28Aptian%20Age%29.jpg?width=4096',
             'blue', 0),
+    Texture('europa',
+            # Voyager + Galileo SSI cylindrical mosaic of Europa.
+            # Dark lineae (cracks where briny subsurface water seeps up)
+            # become our 'ocean' / search region via luma threshold.
+            'https://commons.wikimedia.org/wiki/Special:FilePath/'
+            'Europa%20Voyager%20GalileoSSI%20global%20mosaic.jpg?width=2048',
+            'luma', 140),
     Texture('titan',
             # Mapa global cilíndrico Cassini ISS junio 2015 (PIA19658).
             # La máscara real la genera scripts/build_titan_mask.py con
