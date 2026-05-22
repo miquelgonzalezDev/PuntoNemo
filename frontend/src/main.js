@@ -52,6 +52,7 @@ async function usePlanet(p) {
   activeMaskCachedData = null;
   ui.setActivePlanet(p.id);
   ui.setPlanetSubtitle(`${p.displayName || p.name} · R = ${p.radiusKm} km`);
+  ui.setPlanetDescription(p.description || '');
   ui.setLatLon(NaN, NaN);
   ui.setNemoRadius(null);
   ui.showResult(null);

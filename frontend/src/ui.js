@@ -157,6 +157,19 @@ export function setupUI({
       if (el) el.textContent = txt;
     },
 
+    /** Optional descriptive paragraph shown under the planet subtitle. */
+    setPlanetDescription: (txt) => {
+      const el = $('planet-description');
+      if (!el) return;
+      if (txt && typeof txt === 'string' && txt.trim()) {
+        el.textContent = txt;
+        el.hidden = false;
+      } else {
+        el.textContent = '';
+        el.hidden = true;
+      }
+    },
+
     setLatLon: (lat, lon) => {
       const latStr = formatLat(lat);
       const lonStr = formatLon(lon);

@@ -307,6 +307,16 @@ body {
   letter-spacing: 0.02em;
 }
 
+.hud-header .planet-description {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-soft);
+  max-width: 620px;
+  margin: 6px auto 0;
+  letter-spacing: 0.01em;
+  opacity: 0.85;
+}
+
 /* ============================================================
    Disclaimer card — bottom-right, dismissible
    ============================================================ */
@@ -898,8 +908,16 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
   .hud-header .subtitle { font-size: 10px; letter-spacing: 0.18em; }
   .hud-header .planet-subtitle { font-size: 12px; }
 
-  /* Tiny screens: drop the decorative corner tags */
-  .frame-top-left, .frame-top-right { display: none; }
+  /* Description hidden on small screens — too much text for the
+     cramped header area. Same info reachable via the modal. */
+  .hud-header .planet-description { display: none; }
+
+  /* Hide the right-side version tag and the left-side label text,
+     but KEEP the "How it works ↗" button visible on the top-left. */
+  .frame-top-right { display: none; }
+  .frame-top-left .tag,
+  .frame-top-left .tag-sep { display: none; }
+  .frame-top-left { top: 14px; left: 14px; }
 
   .panel-live-metrics { gap: 6px 12px; }
   .mini-value { font-size: 12.5px; }

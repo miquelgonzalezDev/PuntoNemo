@@ -98,8 +98,22 @@ def mollweide_to_equirect(
          + d * wx       * wy)
     out = np.clip(out, 0, 255).astype(np.uint8)
 
+    # --- Trim Mollweide ellipse outline artifacts ---
+    # The source Mollweide has a thin white outline of the ellipse boundary.
+    # That outline gets sampled at the equirectangular extremes (poles + the
+    # left/right edges where lon=±180 maps to the ellipse perimeter), so it
+    # shows up as bright bands at top/bottom/left/right. We replace those
+    # edge pixels with the nearest interior pixel, eliminating the artifact
+    # AND making the algorithm not see false 'land'.
+    trim = 6
+    for d in range(trim):
+        out[d]              = out[trim]
+        out[out_h - 1 - d]  = out[out_h - 1 - trim]
+        out[:, d]           = out[:, trim]
+        out[:, out_w - 1 - d] = out[:, out_w - 1 - trim]
+
     Image.fromarray(out).save(dst_path, quality=92, optimize=True)
-    print(f'  {src_path.name}  ->  {dst_path.name}  ({in_w}x{in_h} mollweide -> {out_w}x{out_h} equirect)')
+    print(f'  {src_path.name}  ->  {dst_path.name}  ({in_w}x{in_h} mollweide -> {out_w}x{out_h} equirect, edges trimmed)')
 
 
 if __name__ == '__main__':

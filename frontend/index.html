@@ -28,6 +28,7 @@
       <h1>Finding Nemo</h1>
       <p class="subtitle">a visual animation of the nemo point calculation</p>
       <p id="planet-subtitle" class="planet-subtitle">— loading catalogue —</p>
+      <p id="planet-description" class="planet-description" hidden></p>
     </header>
 
     <!-- Left HUD: live coords -->
@@ -243,42 +244,73 @@
               equals the distance to the nearest boundary in km.</li>
           </ul>
 
-          <h3>Bodies without liquid oceans</h3>
+          <h3>The catalogue</h3>
           <p>
-            "Nemo point" is only literally defined for worlds with oceans
-            (Earth, Titan). For the rest, we substitute a proxy boundary:
+            Bodies are grouped roughly by whether they have real liquid:
           </p>
           <table class="modal-table">
             <thead><tr><th>Body</th><th>Search region</th><th>Boundary</th></tr></thead>
             <tbody>
-              <tr><td>Earth</td><td>Ocean (Natural Earth 10m vector)</td><td>Continents + small islands</td></tr>
-              <tr><td>Titan</td><td>Methane lakes (real positions)</td><td>Solid surface</td></tr>
-              <tr><td>Mars</td><td>Low-elevation plains (MOLA topography)</td><td>Highlands &amp; polar ice caps</td></tr>
+              <tr><td><strong>Earth</strong></td><td>Ocean (Natural Earth 10m vector)</td><td>Continents + small islands</td></tr>
+              <tr><td><strong>Europa</strong> 🆕</td><td>Dark lineae (briny cracks above subsurface ocean)</td><td>Ice crust</td></tr>
+              <tr><td><strong>Titan</strong></td><td>Methane lakes (real coordinates: Kraken, Ligeia, Punga…)</td><td>Solid surface</td></tr>
+              <tr><td>Mars</td><td>Low-elevation plains (NASA MOLA topography)</td><td>Highlands &amp; polar ice caps</td></tr>
               <tr><td>Moon</td><td>Dark maria (basaltic plains)</td><td>Bright highlands</td></tr>
-              <tr><td>Venus / Mercury</td><td>Low albedo plains</td><td>Highlands &amp; cratered terrain</td></tr>
+              <tr><td>Venus / Mercury</td><td>Low albedo plains (percentile-based)</td><td>Highlands &amp; cratered terrain</td></tr>
               <tr><td>Pluto</td><td>Sputnik Planitia &amp; icy basins</td><td>Cratered uplands</td></tr>
             </tbody>
           </table>
+
+          <h3>Earth through deep time 🆕</h3>
+          <p>
+            Five paleogeographic snapshots reconstructed by the
+            <a href="https://www.scotese.com/" target="_blank" rel="noreferrer">PALEOMAP</a>
+            project (Christopher Scotese). The originals are Mollweide
+            (oval) projections; we reproject them to equirectangular with
+            a Newton-Raphson solver for the auxiliary angle so they wrap
+            cleanly onto the sphere.
+          </p>
+          <table class="modal-table">
+            <thead><tr><th>Epoch</th><th>Ocean %</th><th>What's going on</th></tr></thead>
+            <tbody>
+              <tr><td>Pleistocene 21 ka</td><td>~65%</td><td>Last Glacial Maximum — massive ice sheets, Beringia and Sundaland exposed</td></tr>
+              <tr><td>Cretaceous 120 Ma</td><td>~56%</td><td>Aptian Age, dinosaurs, Western Interior Seaway floods central N. America</td></tr>
+              <tr><td>Pangea 250 Ma</td><td>~68%</td><td>The supercontinent Pangea surrounded by the global ocean Panthalassa</td></tr>
+              <tr><td>Devonian 370 Ma</td><td>~76%</td><td>First forests, first tetrapods. Most of Earth was water</td></tr>
+              <tr><td>Cambrian 510 Ma</td><td>~77%</td><td>Cambrian explosion. Small continents straddling the south pole</td></tr>
+            </tbody>
+          </table>
           <p class="dim">
-            This is why Mars's answer is in <em>Vastitas Borealis</em> and
-            not at the geographic north pole: the polar ice cap is
-            <em>elevated</em>, so MOLA classifies it as boundary, not
-            search area.
+            Expect <strong>massively larger Nemo radii</strong> for the
+            ancient epochs — when Pangea existed, Panthalassa covered most
+            of the planet, so the Nemo Point sits ~6,400 km from any
+            shore (almost half of Earth's circumference).
           </p>
 
-          <h3>Custom planets &amp; exoplanets</h3>
+          <h3>Custom planet builder</h3>
           <p>
-            <strong>Custom planet (PNG mask)</strong> lets you upload your
-            own black-and-white image — useful if you have an actual surface
-            scan or you want to invent a fictional world.
+            <strong>Custom planet (PNG mask)</strong> opens an inline
+            builder where you set <strong>name</strong>, <strong>radius
+            (km)</strong>, <strong>rotation period (h)</strong>, upload a
+            B/W mask (required) and optionally a separate visual texture.
+            Inputs are clamped to physical bounds (100 km ≤ R ≤ 100 000 km,
+            0.1 h ≤ rotation ≤ 10 000 h).
           </p>
+          <p>
+            Useful if you have a real surface scan, a fantasy-world map,
+            or just want to test "what if Earth had radius 1 000 km?".
+          </p>
+
+          <h3>Exoplanet search</h3>
           <p>
             <strong>Search exoplanet (NASA)</strong> queries the
             <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noreferrer">NASA
-            Exoplanet Archive</a>. Since no real surface maps exist for
-            exoplanets, we synthesise a texture procedurally from the
-            planet's name, temperature and radius — the Nemo point is then
-            computed on that fictional terrain.
+            Exoplanet Archive</a> via TAP. Real values come from NASA
+            (radius, equilibrium temperature, discovery year) — but since
+            no real surface maps exist for exoplanets, the texture and
+            mask are synthesised procedurally from the planet's name,
+            temperature and radius. The Nemo point is computed on that
+            fictional terrain.
           </p>
 
           <h3>Limitations</h3>
@@ -287,9 +319,13 @@
               features smaller than ~75 km at the equator may be lost
               (but max-pooling preserves any obstacle that has at least
               one pixel of evidence).</li>
-            <li>For bodies without oceans, the boundary is a proxy — there
-              isn't a single canonical definition of a "Nemo point" on
-              Mars or the Moon. Other conventions (purely topographic,
+            <li>Paleogeographic reconstructions are simplified — small
+              islands and atolls don't appear, so the Nemo radius on
+              ancient Earths tends to be larger than it would be with
+              perfect surface data.</li>
+            <li>For bodies without oceans, the boundary is a proxy —
+              there isn't a single canonical definition of a "Nemo point"
+              on Mars or the Moon. Other conventions (purely topographic,
               purely visual) would give different answers.</li>
             <li>Procedural exoplanet textures are deterministic per name
               but otherwise made up.</li>
