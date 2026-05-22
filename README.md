@@ -6,7 +6,7 @@ worlds**: Earth (in 6 geological epochs!), Mars, the Moon, Venus,
 Mercury, Pluto, Europa, Titan, plus any custom map you upload or any
 exoplanet from NASA's archive.
 
-**Live:** <https://findingnemo.pages.dev> · <https://findingnemo.vercel.app>
+**Live:** <https://findingnemo.vercel.app>
 
 The 3D rendering, the algorithm, and the mask processing all run **in
 the browser**. The only piece of server is a tiny edge function that
