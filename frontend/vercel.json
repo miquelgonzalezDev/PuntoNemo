@@ -1,13 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm install && npm run build",
-  "outputDirectory": "frontend/dist",
   "framework": "vite",
   "cleanUrls": true,
   "trailingSlash": false,
+
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
+
   "headers": [
     {
       "source": "/(.*)",
@@ -16,8 +16,8 @@
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
         },
-        { "key": "X-Frame-Options",         "value": "DENY" },
-        { "key": "X-Content-Type-Options",  "value": "nosniff" },
+        { "key": "X-Frame-Options",          "value": "DENY" },
+        { "key": "X-Content-Type-Options",   "value": "nosniff" },
         { "key": "Strict-Transport-Security","value": "max-age=31536000; includeSubDomains; preload" },
         { "key": "Referrer-Policy",          "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy",       "value": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" },
