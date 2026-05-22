@@ -60,6 +60,26 @@
         <span class="panel-title">Mission control</span>
       </div>
 
+      <!-- Live metrics, only visible on mobile (side HUDs are hidden there) -->
+      <div class="panel-live-metrics" aria-hidden="true">
+        <div class="mini-metric">
+          <span class="mini-label">Lat</span>
+          <span class="mini-value" data-mini="lat">—</span>
+        </div>
+        <div class="mini-metric">
+          <span class="mini-label">Lon</span>
+          <span class="mini-value" data-mini="lon">—</span>
+        </div>
+        <div class="mini-metric">
+          <span class="mini-label">Progress</span>
+          <span class="mini-value" data-mini="progress">0%</span>
+        </div>
+        <div class="mini-metric">
+          <span class="mini-label">Radius</span>
+          <span class="mini-value" data-mini="radius">— km</span>
+        </div>
+      </div>
+
       <label class="field">
         <span>Body</span>
         <select id="planet-select"></select>

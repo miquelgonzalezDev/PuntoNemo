@@ -124,19 +124,28 @@ export function setupUI({
     },
 
     setLatLon: (lat, lon) => {
-      $('current-lat').textContent = formatLat(lat);
-      $('current-lon').textContent = formatLon(lon);
+      const latStr = formatLat(lat);
+      const lonStr = formatLon(lon);
+      $('current-lat').textContent = latStr;
+      $('current-lon').textContent = lonStr;
+      // Mirror to the mobile inline mini-metrics (XSS-safe: textContent)
+      setMiniMetric('lat', latStr);
+      setMiniMetric('lon', lonStr);
     },
 
     setProgress: (pct, phase) => {
       const p = Math.max(0, Math.min(1, pct));
-      $('progress-fill').style.width = (p * 100).toFixed(1) + '%';
-      $('progress-pct').textContent = (p * 100).toFixed(1) + '%';
+      const pctStr = (p * 100).toFixed(1) + '%';
+      $('progress-fill').style.width = pctStr;
+      $('progress-pct').textContent = pctStr;
       $('progress-text').textContent = phaseLabel(phase, p);
+      setMiniMetric('progress', pctStr);
     },
 
     setNemoRadius: (km) => {
-      $('nemo-radius').textContent = km == null ? '— km' : km.toFixed(0) + ' km';
+      const txt = km == null ? '— km' : km.toFixed(0) + ' km';
+      $('nemo-radius').textContent = txt;
+      setMiniMetric('radius', txt);
     },
 
     setCalculating: (on) => {
@@ -156,6 +165,13 @@ export function setupUI({
       $('result-d').textContent   = result.d.toFixed(0) + ' km';
     },
   };
+}
+
+function setMiniMetric(key, value) {
+  // Only relevant on mobile but harmless on desktop (no elements match).
+  for (const el of document.querySelectorAll(`[data-mini="${key}"]`)) {
+    el.textContent = value;
+  }
 }
 
 function renderExoResults(ul, results, onClick) {

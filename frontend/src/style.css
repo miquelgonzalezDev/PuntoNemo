@@ -695,20 +695,105 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
 }
 
 /* ============================================================
-   Responsive
+   Live mini-metrics inside the panel (mobile only by default)
+   ============================================================ */
+.panel-live-metrics {
+  display: none;            /* hidden on desktop — the side HUDs handle it */
+}
+
+@media (max-width: 1024px) {
+  .panel-live-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+  }
+  .mini-metric { display: flex; flex-direction: column; gap: 2px; }
+  .mini-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--fg-mute);
+    font-weight: 500;
+  }
+  .mini-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+}
+
+/* ============================================================
+   Responsive — tablet & mobile
    ============================================================ */
 @media (max-width: 1024px) {
+  /* Side HUDs don't fit alongside a full-width panel; metrics move into
+     the panel via .panel-live-metrics. */
   .hud-side { display: none; }
-  .hud-header { top: 48px; }
-  .hud-header h1 { font-size: clamp(36px, 9vw, 64px); }
-  .hud-disclaimer { top: 200px; max-width: calc(100vw - 32px); }
-  .hud-panel { width: calc(100vw - 32px); left: 16px; right: 16px; bottom: 16px; }
+
+  /* Disclaimer would overlap the panel; same info is in the modal. */
+  .hud-disclaimer { display: none; }
+
+  .hud-header { top: 24px; }
+  .hud-header h1 {
+    font-size: clamp(40px, 8.5vw, 64px);
+    margin-bottom: 14px;
+    line-height: 1.05;
+  }
+  .hud-header .subtitle { letter-spacing: 0.18em; }
+
+  .hud-panel {
+    width: calc(100vw - 24px);
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    padding: 18px;
+    /* Internal scroll so result-box never pushes off-screen */
+    max-height: calc(100vh - 220px);
+    overflow-y: auto;
+  }
+  .hud-panel::-webkit-scrollbar { width: 4px; }
+  .hud-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
   .frame { font-size: 10px; }
 }
 
 @media (max-width: 560px) {
-  .hud-header { top: 32px; }
-  .hud-header h1 { font-size: clamp(30px, 11vw, 44px); }
-  .hud-disclaimer { top: 150px; font-size: 11px; }
-  .frame-top-left .tag, .frame-top-right .tag { display: none; }
+  .hud-header { top: 16px; }
+  .hud-header h1 {
+    font-size: clamp(32px, 11vw, 48px);
+    margin-bottom: 10px;
+  }
+  .hud-header .subtitle { font-size: 10px; letter-spacing: 0.18em; }
+  .hud-header .planet-subtitle { font-size: 12px; }
+
+  /* Tiny screens: drop the decorative corner tags */
+  .frame-top-left, .frame-top-right { display: none; }
+
+  .panel-live-metrics { gap: 6px 12px; }
+  .mini-value { font-size: 12.5px; }
+  .mini-label { font-size: 8.5px; letter-spacing: 0.16em; }
+
+  .hud-panel { padding: 14px; gap: 12px; bottom: 8px; }
+  .panel-header { padding-bottom: 6px; }
+  .field > span { font-size: 9.5px; }
+  .primary-btn { padding: 11px 14px; font-size: 11px; }
+  .footer-hint { display: none; }
+}
+
+/* Modal sizing on small screens */
+@media (max-width: 720px) {
+  .modal-backdrop { padding: 10px; }
+  .modal-card { max-height: 94vh; }
+  .modal-header { padding: 14px 18px; }
+  .modal-body { padding: 18px; font-size: 13px; line-height: 1.55; }
+  .modal-body h2 { font-size: 26px; margin-bottom: 12px; }
+  .modal-body h3 { font-size: 15px; margin: 18px 0 6px; }
+  .modal-table { font-size: 11px; }
+  .modal-table th, .modal-table td { padding: 5px 6px; }
 }
