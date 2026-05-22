@@ -15,6 +15,8 @@
 
     <!-- Corner tags (minimal, no arbitrary numbering) -->
     <div class="frame frame-top-left">
+      <button id="about-open" class="frame-btn">How it works ↗</button>
+      <span class="tag-sep">·</span>
       <span class="tag">Planetary pole of inaccessibility</span>
     </div>
     <div class="frame frame-top-right">
@@ -128,6 +130,112 @@
         or lakes — as the equivalent obstacle.
       </p>
     </aside>
+
+    <!-- "How it works" modal -->
+    <div id="about-modal" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-labelledby="about-title">
+        <div class="modal-header">
+          <span class="modal-tag">How it works</span>
+          <button id="about-close" class="modal-close" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body">
+          <h2 id="about-title">The pole of inaccessibility</h2>
+          <p>
+            The <strong>Nemo point</strong> is the spot on a body's surface
+            that lies <em>furthest from any boundary</em>. On Earth, that's
+            the most remote ocean point from any land — at <code>48.88° S,
+            123.39° W</code>, about 2,688 km from the nearest coastline.
+          </p>
+
+          <h3>The math</h3>
+          <p>
+            Given a black-and-white mask of the body (black = search area,
+            white = boundary), we look for the centre of the
+            <strong>largest empty circle</strong> that fits inside the black
+            region without touching any white pixel — distances computed
+            along the sphere with the haversine formula.
+          </p>
+          <ol>
+            <li>Convert every black pixel into a 3-D unit vector on the sphere.</li>
+            <li>For each candidate, scan all white pixels and find the
+              minimum angular distance (with early exit once we know the
+              candidate can't beat the current best).</li>
+            <li>The candidate with the largest minimum-distance is the Nemo point.</li>
+            <li>Refine sub-pixel with a 4-level local grid search.</li>
+          </ol>
+
+          <h3>What you see during the calculation</h3>
+          <ul>
+            <li><span class="dot dot-blue"></span><strong>Blue expanding rings</strong>:
+              candidate points the worker is currently evaluating.</li>
+            <li><span class="dot dot-gold"></span><strong>Gold ring</strong>:
+              the best candidate found so far. The planet rotates so this
+              candidate faces the camera.</li>
+            <li><span class="dot dot-teal"></span><strong>Glowing teal pillar</strong>:
+              the final Nemo point.</li>
+            <li><strong>Dashed teal circle</strong> on the surface:
+              the actual empty circle around the Nemo point — its radius
+              equals the distance to the nearest boundary in km.</li>
+          </ul>
+
+          <h3>Bodies without liquid oceans</h3>
+          <p>
+            "Nemo point" is only literally defined for worlds with oceans
+            (Earth, Titan). For the rest, we substitute a proxy boundary:
+          </p>
+          <table class="modal-table">
+            <thead><tr><th>Body</th><th>Search region</th><th>Boundary</th></tr></thead>
+            <tbody>
+              <tr><td>Earth</td><td>Ocean (Natural Earth 10m vector)</td><td>Continents + small islands</td></tr>
+              <tr><td>Titan</td><td>Methane lakes (real positions)</td><td>Solid surface</td></tr>
+              <tr><td>Mars</td><td>Low-elevation plains (MOLA topography)</td><td>Highlands &amp; polar ice caps</td></tr>
+              <tr><td>Moon</td><td>Dark maria (basaltic plains)</td><td>Bright highlands</td></tr>
+              <tr><td>Venus / Mercury</td><td>Low albedo plains</td><td>Highlands &amp; cratered terrain</td></tr>
+              <tr><td>Pluto</td><td>Sputnik Planitia &amp; icy basins</td><td>Cratered uplands</td></tr>
+            </tbody>
+          </table>
+          <p class="dim">
+            This is why Mars's answer is in <em>Vastitas Borealis</em> and
+            not at the geographic north pole: the polar ice cap is
+            <em>elevated</em>, so MOLA classifies it as boundary, not
+            search area.
+          </p>
+
+          <h3>Custom planets &amp; exoplanets</h3>
+          <p>
+            <strong>Custom planet (PNG mask)</strong> lets you upload your
+            own black-and-white image — useful if you have an actual surface
+            scan or you want to invent a fictional world.
+          </p>
+          <p>
+            <strong>Search exoplanet (NASA)</strong> queries the
+            <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noreferrer">NASA
+            Exoplanet Archive</a>. Since no real surface maps exist for
+            exoplanets, we synthesise a texture procedurally from the
+            planet's name, temperature and radius — the Nemo point is then
+            computed on that fictional terrain.
+          </p>
+
+          <h3>Limitations</h3>
+          <ul>
+            <li>Masks are downsampled to 480 px with max-pooling, so
+              features smaller than ~75 km at the equator may be lost
+              (but max-pooling preserves any obstacle that has at least
+              one pixel of evidence).</li>
+            <li>For bodies without oceans, the boundary is a proxy — there
+              isn't a single canonical definition of a "Nemo point" on
+              Mars or the Moon. Other conventions (purely topographic,
+              purely visual) would give different answers.</li>
+            <li>Procedural exoplanet textures are deterministic per name
+              but otherwise made up.</li>
+          </ul>
+
+          <p class="modal-footer">
+            Press <kbd>Esc</kbd> or click outside to close.
+          </p>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.js"></script>
   </body>
