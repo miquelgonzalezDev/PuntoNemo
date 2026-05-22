@@ -27,6 +27,19 @@
       "hasLiquid": true
     },
     {
+      "id": "cretaceous",
+      "name": "Earth (Cretaceous)",
+      "displayName": "Earth — Cretaceous (120 Ma)",
+      "radiusKm": 6371,
+      "texture": "/textures/cretaceous.jpg",
+      "mask": "/textures/cretaceous_mask.png",
+      "rotationPeriodH": 23.93,
+      "axialTiltDeg": 23.44,
+      "description": "Earth in the Aptian Age, mid-Cretaceous — high sea levels, Gondwana splitting apart, dinosaurs roaming. Equirectangular paleogeographic reconstruction.",
+      "category": "rocky-with-liquid",
+      "hasLiquid": true
+    },
+    {
       "id": "mars",
       "name": "Mars",
       "displayName": "Mars",

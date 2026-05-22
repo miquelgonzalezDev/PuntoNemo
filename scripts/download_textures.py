@@ -41,25 +41,32 @@ class Texture:
 
 CATALOG: list[Texture] = [
     Texture('earth',
-            'https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg',
+            'https://www.solarsystemscope.com/textures/download/8k_earth_daymap.jpg',
             'blue', 0),
     Texture('mars',
-            'https://www.solarsystemscope.com/textures/download/2k_mars.jpg',
+            'https://www.solarsystemscope.com/textures/download/8k_mars.jpg',
             'luma', 96),
     Texture('moon',
-            'https://www.solarsystemscope.com/textures/download/2k_moon.jpg',
+            'https://www.solarsystemscope.com/textures/download/8k_moon.jpg',
             'luma', 92),
     Texture('venus',
-            'https://www.solarsystemscope.com/textures/download/2k_venus_surface.jpg',
+            'https://www.solarsystemscope.com/textures/download/8k_venus_surface.jpg',
             'luma', 130),
     Texture('mercury',
-            'https://www.solarsystemscope.com/textures/download/2k_mercury.jpg',
+            'https://www.solarsystemscope.com/textures/download/8k_mercury.jpg',
             'luma', 95),
     Texture('pluto',
             # Cylindrical color mosaic by New Horizons (LORRI+MVIC)
             'https://commons.wikimedia.org/wiki/Special:FilePath/'
             'Pluto%20color%20mapmosaic.jpg?width=2048',
             'luma', 95),
+    Texture('cretaceous',
+            # Earth in the Aptian Age (120 Ma, mid-Cretaceous).
+            # Equirectangular paleographic reconstruction, public-domain
+            # scientific work uploaded to Wikimedia.
+            'https://commons.wikimedia.org/wiki/Special:FilePath/'
+            'Rectilinear%20Paleographic%20Map%20of%20Earth%2C%20120%20Ma%20%28Aptian%20Age%29.jpg?width=4096',
+            'blue', 0),
     Texture('titan',
             # Mapa global cilíndrico Cassini ISS junio 2015 (PIA19658).
             # La máscara real la genera scripts/build_titan_mask.py con
@@ -144,7 +151,8 @@ def main() -> None:
 
         # Tierra y Titán usan máscaras especiales (vector / sintética).
         # No las regeneramos por brillo — sólo descargamos la textura.
-        if tex.planet_id in ('earth', 'titan'):
+        # Mars también: el mask lo genera build_mars_mask.py desde MOLA.
+        if tex.planet_id in ('earth', 'titan', 'mars'):
             print(f'  [keep ] máscara de {tex.planet_id} se genera con '
                   f'scripts/build_{tex.planet_id}_mask.py')
         elif args.force or downloaded or not mask_path.exists():

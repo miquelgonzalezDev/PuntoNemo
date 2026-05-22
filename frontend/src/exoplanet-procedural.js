@@ -13,8 +13,8 @@
 // Nemo worker. Mask convention is the same as the rest of the project:
 // WHITE = boundary / "land", BLACK = search region.
 
-const W = 1024;     // texture/mask width
-const H = 512;      // equirectangular: H = W/2
+const W = 2048;     // texture/mask width (bumped from 1024 for sharper detail)
+const H = 1024;     // equirectangular: H = W/2
 
 
 export function generateExoplanetVisuals(planet) {

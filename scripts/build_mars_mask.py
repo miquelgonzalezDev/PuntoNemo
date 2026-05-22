@@ -31,7 +31,7 @@ MASK    = ROOT / 'frontend' / 'public' / 'textures' / 'mars_mask.png'
 TEMP_TOPO = ROOT / 'frontend' / 'public' / 'textures' / '_mars_mola_temp.jpg'
 
 # Texture = natural-colour Mars photo (clean equirectangular, no labels).
-TEXTURE_URL = 'https://www.solarsystemscope.com/textures/download/2k_mars.jpg'
+TEXTURE_URL = 'https://www.solarsystemscope.com/textures/download/8k_mars.jpg'
 
 # Topography = MOLA hypsometric, used ONLY to derive the mask.
 # We use the non-HiRes version because it's a clean 2:1 cylindrical;
