@@ -56,9 +56,10 @@ CATALOG: list[Texture] = [
             'https://www.solarsystemscope.com/textures/download/2k_mercury.jpg',
             'luma', 95),
     Texture('pluto',
+            # Cylindrical color mosaic by New Horizons (LORRI+MVIC)
             'https://commons.wikimedia.org/wiki/Special:FilePath/'
-            'Pluto-01_Stern_03_Pluto_Color_TXT.jpg?width=2048',
-            'luma', 110),
+            'Pluto%20color%20mapmosaic.jpg?width=2048',
+            'luma', 95),
     Texture('titan',
             # Mapa global cilíndrico Cassini ISS junio 2015 (PIA19658).
             # La máscara real la genera scripts/build_titan_mask.py con

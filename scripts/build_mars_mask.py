@@ -28,9 +28,17 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 TEXTURE = ROOT / 'frontend' / 'public' / 'textures' / 'mars.jpg'
 MASK    = ROOT / 'frontend' / 'public' / 'textures' / 'mars_mask.png'
-SOURCE_URL = (
+TEMP_TOPO = ROOT / 'frontend' / 'public' / 'textures' / '_mars_mola_temp.jpg'
+
+# Texture = natural-colour Mars photo (clean equirectangular, no labels).
+TEXTURE_URL = 'https://www.solarsystemscope.com/textures/download/2k_mars.jpg'
+
+# Topography = MOLA hypsometric, used ONLY to derive the mask.
+# We use the non-HiRes version because it's a clean 2:1 cylindrical;
+# the HiRes one has white frame artifacts around the polar caps.
+TOPO_URL = (
     'https://commons.wikimedia.org/wiki/Special:FilePath/'
-    + quote('Mars topography (MOLA dataset) with poles HiRes.jpg')
+    + quote('Mars topography (MOLA dataset).jpg')
     + '?width=2048'
 )
 UA = 'Mozilla/5.0 NemoApp/0.2'
@@ -45,35 +53,39 @@ def download(url: str, dest: Path) -> None:
     print(f'        -> {dest.relative_to(ROOT)} ({dest.stat().st_size/1024:.0f} KB)')
 
 
-def build_mask(src: Path, dst: Path) -> None:
+def build_mask_from_topo(src: Path, dst: Path) -> None:
     img = Image.open(src).convert('RGB')
     w, h = img.size
     pix = img.load()
     out = Image.new('L', (w, h), 0)
     opx = out.load()
-
     low = 0
     for y in range(h):
         for x in range(w):
             r, g, b = pix[x, y]
-            # "Low elevation" if blue dominates noticeably over red/green.
-            # Tighter than (b>r) to avoid the equator yellow-green falling
-            # into ocean.
+            # Low elevation if blue dominates (Hellas/Vastitas etc.)
             is_low = (b > r + 20) and (b > g - 5)
+            # Ignore frame pixels (pure white / pure black)
+            if (r, g, b) == (255, 255, 255) or (r, g, b) == (0, 0, 0):
+                opx[x, y] = 255
+                continue
             if is_low:
                 opx[x, y] = 0
                 low += 1
             else:
                 opx[x, y] = 255
     out.save(dst, optimize=True)
-    pct = low / (w * h) * 100
-    print(f'  mask: low/black {low:,} px ({pct:.1f}%)')
-    print(f'        -> {dst.relative_to(ROOT)}')
+    print(f'  mask: low/black {low:,} px ({low/(w*h)*100:.1f}%) -> {dst.relative_to(ROOT)}')
 
 
 def main() -> None:
-    download(SOURCE_URL, TEXTURE)
-    build_mask(TEXTURE, MASK)
+    # 1) Mars visual texture (the natural-colour photo users expect)
+    download(TEXTURE_URL, TEXTURE)
+    # 2) MOLA topo (temporary, just for the mask)
+    download(TOPO_URL, TEMP_TOPO)
+    build_mask_from_topo(TEMP_TOPO, MASK)
+    TEMP_TOPO.unlink(missing_ok=True)
+    print('  cleaned up temp MOLA file')
 
 
 if __name__ == '__main__':
