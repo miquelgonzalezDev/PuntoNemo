@@ -67,6 +67,202 @@ body {
   color: var(--fg-mute);
 }
 
+.frame .tag-sep {
+  color: var(--fg-dim);
+  margin: 0 4px;
+}
+
+.frame-btn {
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+.frame-btn:hover { opacity: 0.75; }
+
+/* ============================================================
+   How-it-works modal
+   ============================================================ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 32px;
+  animation: modal-fade 0.2s ease-out;
+}
+@keyframes modal-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.modal-card {
+  width: min(720px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-soft);
+  z-index: 1;
+}
+
+.modal-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.modal-close {
+  background: transparent;
+  border: 0;
+  color: var(--fg-mute);
+  font-size: 24px;
+  line-height: 1;
+  padding: 0 8px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.modal-close:hover { color: var(--accent); }
+
+.modal-body {
+  padding: 24px 28px 32px;
+  color: var(--fg-soft);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.modal-body h2 {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: 'opsz' 60;
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+  margin-bottom: 18px;
+  line-height: 1.1;
+}
+
+.modal-body h3 {
+  font-family: 'Fraunces', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg);
+  margin: 24px 0 8px;
+}
+
+.modal-body p { margin-bottom: 10px; }
+.modal-body ul, .modal-body ol { margin: 10px 0 14px 22px; }
+.modal-body li { margin-bottom: 6px; }
+
+.modal-body code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 2px;
+  color: var(--accent);
+}
+
+.modal-body kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+
+.modal-body strong { color: var(--fg); font-weight: 600; }
+.modal-body em { color: var(--accent); font-style: italic; }
+
+.modal-body a { color: var(--accent); text-decoration: underline; }
+.modal-body a:hover { text-decoration: none; }
+
+.modal-body .dim { opacity: 0.7; font-size: 12.5px; font-style: italic; }
+
+.modal-footer {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--fg-mute);
+  text-align: center;
+}
+
+/* Marker dots */
+.dot {
+  display: inline-block;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.dot-blue { background: #66aaff; box-shadow: 0 0 8px rgba(102, 170, 255, 0.7); }
+.dot-gold { background: #ffcc33; box-shadow: 0 0 8px rgba(255, 204, 51, 0.7); }
+.dot-teal { background: #00ffd5; box-shadow: 0 0 8px rgba(0, 255, 213, 0.7); }
+
+/* Compact table */
+.modal-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 12.5px;
+}
+.modal-table th, .modal-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.modal-table th {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.modal-table tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+
+/* Custom scrollbar inside the modal */
+.modal-card::-webkit-scrollbar { width: 8px; }
+.modal-card::-webkit-scrollbar-track { background: transparent; }
+.modal-card::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+.modal-card::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
 /* ============================================================
    Header (hero title centered)
    ============================================================ */

@@ -19,6 +19,9 @@ export function setupUI({
   const exoResultsEl  = $('exo-search-results');
   const disclaimer    = $('disclaimer');
   const dismissBtn    = $('disclaimer-close');
+  const aboutOpen     = $('about-open');
+  const aboutClose    = $('about-close');
+  const aboutModal    = $('about-modal');
 
   // -- Dismissible disclaimer (persisted in localStorage). Key is versioned
   //    so that bumping it shows the disclaimer again to old users.
@@ -33,6 +36,19 @@ export function setupUI({
   dismissBtn?.addEventListener('click', () => {
     disclaimer?.classList.add('hidden');
     localStorage.setItem(DISMISS_KEY, '1');
+  });
+
+  // -- About modal --
+  const showAbout = () => { if (aboutModal) aboutModal.hidden = false; };
+  const hideAbout = () => { if (aboutModal) aboutModal.hidden = true; };
+  aboutOpen?.addEventListener('click', showAbout);
+  aboutClose?.addEventListener('click', hideAbout);
+  aboutModal?.addEventListener('click', (e) => {
+    // Close when clicking the backdrop (not the inner card)
+    if (e.target === aboutModal) hideAbout();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && aboutModal && !aboutModal.hidden) hideAbout();
   });
 
   // -- Planet change --
