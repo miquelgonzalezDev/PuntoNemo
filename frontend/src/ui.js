@@ -9,6 +9,8 @@ export function setupUI({
   onCustomMask,
   onExoSearch,
   onExoPick,
+  onMaskMix,
+  onModeChange,
 }) {
   const select        = $('planet-select');
   const calcBtn       = $('calc-btn');
@@ -29,6 +31,27 @@ export function setupUI({
   const aboutModal    = $('about-modal');
   const panel         = $('mission-panel');
   const panelToggle   = $('panel-toggle');
+  const maskSlider    = $('mask-slider');
+  const sliderLabelL  = document.querySelector('.slider-label-left');
+  const sliderLabelR  = document.querySelector('.slider-label-right');
+  const modeBtnNemo   = $('mode-btn-nemo');
+  const modeBtnAnti   = $('mode-btn-anti');
+  const modeHint      = $('mode-hint');
+  const resultTitle   = $('result-title');
+
+  // Static text shown for each mode, depending on availability. Kept here
+  // so the strings are easy to audit and the DOM stays purely declarative.
+  const MODE_HINTS = {
+    nemo:     'Pole of inaccessibility on the ocean.',
+    'anti-nemo': 'Continental pole of inaccessibility (land farthest from any coast).',
+    'anti-nemo-disabled':
+      'Disabled — this body has no real ocean, only an elevation/albedo proxy.',
+  };
+
+  // Local copy of state so the toggle and slider can react to planet
+  // changes (e.g. Anti-Nemo becomes unavailable when switching to Mars).
+  let currentMode    = 'nemo';
+  let antiAvailable  = true;
 
   // -- Dismissible disclaimer (persisted in localStorage). Key is versioned
   //    so that bumping it shows the disclaimer again to old users.
@@ -75,6 +98,46 @@ export function setupUI({
     exoField.hidden    = v !== '__exoplanet__';
     if (v === '__custom__' || v === '__exoplanet__') return;
     onPlanetChange && onPlanetChange(v);
+  });
+
+  // -- Mask ↔ texture blend slider --
+  //    Input event fires on every drag tick, so the uniform updates frame
+  //    by frame. We additionally toggle a tiny active class on the labels
+  //    so the user gets visual feedback of which end is closer.
+  function applySlider(rawValue) {
+    const n01 = Math.max(0, Math.min(1, Number(rawValue) / 100));
+    sliderLabelL?.classList.toggle('active', n01 < 0.5);
+    sliderLabelR?.classList.toggle('active', n01 > 0.5);
+    onMaskMix && onMaskMix(n01);
+  }
+  maskSlider?.addEventListener('input', (e) => applySlider(e.target.value));
+  applySlider(maskSlider?.value ?? 0);
+
+  // -- Mode toggle (Nemo ↔ Anti-Nemo) --
+  function applyMode(nextMode, { silent = false } = {}) {
+    // Guard against picking Anti-Nemo when it's not allowed for this body.
+    if (nextMode === 'anti-nemo' && !antiAvailable) nextMode = 'nemo';
+    currentMode = nextMode;
+    modeBtnNemo?.classList.toggle('active', nextMode === 'nemo');
+    modeBtnAnti?.classList.toggle('active', nextMode === 'anti-nemo');
+    modeBtnNemo?.setAttribute('aria-selected', nextMode === 'nemo' ? 'true' : 'false');
+    modeBtnAnti?.setAttribute('aria-selected', nextMode === 'anti-nemo' ? 'true' : 'false');
+    if (modeHint) {
+      modeHint.textContent =
+        !antiAvailable && nextMode === 'nemo'
+          ? MODE_HINTS['anti-nemo-disabled']
+          : MODE_HINTS[nextMode] || '';
+    }
+    if (resultTitle) {
+      resultTitle.textContent =
+        nextMode === 'anti-nemo' ? 'Anti-Nemo point' : 'Nemo point';
+    }
+    if (!silent && onModeChange) onModeChange(nextMode);
+  }
+  modeBtnNemo?.addEventListener('click', () => applyMode('nemo'));
+  modeBtnAnti?.addEventListener('click', () => {
+    if (modeBtnAnti.disabled) return;
+    applyMode('anti-nemo');
   });
 
   // --- Custom planet builder ---
@@ -205,6 +268,39 @@ export function setupUI({
 
     /** Programmatic collapse (used by main.js when a search starts). */
     setPanelCollapsed: (on) => setCollapsed(on),
+
+    /** Reset the mask slider to a given 0..1 value (default 0 = visual). */
+    setMaskMix: (value01) => {
+      const v = Math.max(0, Math.min(1, Number(value01) || 0));
+      if (maskSlider) maskSlider.value = String(Math.round(v * 100));
+      applySlider(maskSlider?.value ?? 0);
+    },
+
+    /** Toggle availability of Anti-Nemo (e.g. disable on Mars/Moon). */
+    setAntiNemoAvailable: (available) => {
+      antiAvailable = !!available;
+      if (modeBtnAnti) {
+        modeBtnAnti.disabled = !antiAvailable;
+        modeBtnAnti.setAttribute('aria-disabled', String(!antiAvailable));
+        modeBtnAnti.title = antiAvailable
+          ? 'Find the land point farthest from any coastline'
+          : 'Only available for bodies with real liquid (Earth, Europa, Titan, Earth epochs).';
+      }
+      // If Anti-Nemo was active and is now disabled, force back to Nemo
+      // (and notify the host so the worker config follows along).
+      if (!antiAvailable && currentMode === 'anti-nemo') {
+        applyMode('nemo');
+      } else {
+        // Refresh hint text in case availability changed without mode change
+        applyMode(currentMode, { silent: true });
+      }
+    },
+
+    /** Programmatically set the mode (used after planet changes). */
+    setMode: (mode) => applyMode(mode, { silent: true }),
+
+    /** Current mode getter used at calculation time. */
+    getMode: () => currentMode,
 
     showResult: (result) => {
       const box = $('result-box');

@@ -55,6 +55,11 @@ export function createScene(canvas) {
   scene.add(planetGroup);
 
   let planetMesh = null;
+  // Reference to the maskMix uniform of the active material, so setMaskMix()
+  // can poke it from outside. Kept on a top-level variable (rather than on
+  // mesh.userData) so a stale closure can't accidentally update the wrong
+  // material when the user swaps planets mid-render.
+  let activeMaskMixUniform = null;
 
   // ---- Ring pool (anillos expansivos para cada evaluación) ----
   const rings = [];
@@ -180,12 +185,35 @@ export function createScene(canvas) {
     if (planetMesh) {
       planetGroup.remove(planetMesh);
       planetMesh.geometry.dispose();
-      planetMesh.material.map?.dispose();
+      const visualTex = planetMesh.material.map;
+      visualTex?.dispose();
+      // Dispose the mask texture as well (it's not attached to the standard
+      // map slot, so it's our responsibility to free it). Guard against the
+      // fallback case where mask === visual (would double-dispose).
+      const u = planetMesh.material.userData?.maskMapUniform;
+      if (u?.value && u.value !== visualTex && u.value.dispose) {
+        u.value.dispose();
+      }
       planetMesh.material.dispose();
       planetMesh = null;
+      activeMaskMixUniform = null;
     }
-    const tex = await loadTexture(planetData.texture);
+
+    // Load both the visual texture and the algorithm's B/W mask in
+    // parallel. The mask is bound as a secondary sampler used by the
+    // injected shader chunk below — at uMaskMix=0 it's invisible, at
+    // uMaskMix=1 it fully replaces the diffuse colour.
+    const [tex, rawMaskTex] = await Promise.all([
+      loadTexture(planetData.texture),
+      loadTexture(planetData.mask),
+    ]);
     if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+    // If the mask failed to load (404, custom planet without mask…) we
+    // fall back to the visual texture so the shader can keep sampling
+    // a valid sampler — the slider just becomes a no-op visually.
+    const maskTex = rawMaskTex || tex;
+    if (maskTex) maskTex.colorSpace = THREE.SRGBColorSpace;
+
     const geom = new THREE.SphereGeometry(PLANET_DISPLAY_RADIUS, 96, 96);
     const mat  = new THREE.MeshStandardMaterial({
       map: tex,
@@ -196,6 +224,44 @@ export function createScene(canvas) {
       emissive: 0x080808,
       emissiveIntensity: 0.3,
     });
+
+    // ── Shader injection: blend the visual texture with the geometric mask.
+    //    Uniforms live on the material so we can keep updating them without
+    //    needing material.needsUpdate=true (which would recompile every time
+    //    the slider moves — kills smoothness).
+    const maskMixUniform = { value: 0 };
+    const maskMapUniform = { value: maskTex };
+    mat.userData.maskMixUniform = maskMixUniform;
+    mat.userData.maskMapUniform = maskMapUniform;
+
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uMaskMap = maskMapUniform;
+      shader.uniforms.uMaskMix = maskMixUniform;
+      // Declare uniforms once, right after <common>.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        `#include <common>
+         uniform sampler2D uMaskMap;
+         uniform float     uMaskMix;`
+      );
+      // After the diffuse map is sampled, lerp toward the mask's red
+      // channel (mask images are grayscale — using vec3(r) forces a clean
+      // B/W look regardless of any chroma noise in PNG encoding).
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+         #ifdef USE_MAP
+         if (uMaskMix > 0.0) {
+           vec4 maskTexel = texture2D(uMaskMap, vMapUv);
+           diffuseColor.rgb = mix(diffuseColor.rgb,
+                                  vec3(maskTexel.r), uMaskMix);
+         }
+         #endif`
+      );
+    };
+
+    activeMaskMixUniform = maskMixUniform;
+
     planetMesh = new THREE.Mesh(geom, mat);
     planetGroup.add(planetMesh);
     // Reset visual state
@@ -203,6 +269,14 @@ export function createScene(canvas) {
     controls.autoRotateSpeed = 0.35;
     followLatLon = null;
     planetGroup.rotation.set(0, 0, 0);
+  }
+
+  /** Update the texture↔mask fade. Value is clamped to [0, 1]. */
+  function setMaskMix(value) {
+    if (!activeMaskMixUniform) return;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return;
+    activeMaskMixUniform.value = Math.max(0, Math.min(1, n));
   }
 
   function beginCalculation() {
@@ -322,6 +396,7 @@ export function createScene(canvas) {
     updateBest,
     revealFinal,
     resetMarkers,
+    setMaskMix,
   };
 }
 

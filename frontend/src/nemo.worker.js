@@ -3,11 +3,18 @@
 // renderizar los anillos expansivos sin atropellarse.
 //
 // Convención (compatible con el resto del proyecto):
-//   - Píxel BLANCO (brillo > umbral) = TIERRA (obstáculo)
+//   - Píxel BLANCO (brillo > umbral) = TIERRA (obstáculo / boundary)
 //   - Píxel NEGRO  (brillo < umbral) = ÁREA DE BÚSQUEDA (océano / equivalente)
 //
 // El Punto Nemo es el centro del círculo más grande que cabe en la zona
-// negra sin tocar ningún píxel blanco — sobre la superficie esférica.
+// "search region" sin tocar ningún píxel "boundary" — sobre la superficie
+// esférica.
+//
+// Modos:
+//   - mode = 'nemo'      (default): search = ocean, boundary = land
+//   - mode = 'anti-nemo' (invertido): search = land, boundary = ocean
+//     → polo continental de inaccesibilidad (punto de tierra más alejado
+//       de cualquier costa). Solo significativo en cuerpos con océano real.
 //
 // Mensajes salientes:
 //   { type: 'phase',    phase: 'extract'|'scan'|'refine' }
@@ -31,12 +38,21 @@ self.onmessage = async (e) => {
 async function runNemo({
   maskData, width, height, radiusKm,
   threshold = 128, oceanIsBlack = true,
+  mode = 'nemo',                 // 'nemo' | 'anti-nemo'
 }) {
   // === Fase 1: extracción de puntos ===
   self.postMessage({ type: 'phase', phase: 'extract' });
 
-  const land = [];
-  const ocean = [];
+  // Boundary points = puntos a los que medimos distancia (frontera).
+  // Search points  = puntos desde los que partimos (candidatos a Nemo).
+  //
+  // En modo normal, la frontera es la tierra (blanca) y la búsqueda es el
+  // océano (negro). En anti-nemo invertimos: la frontera es el océano y la
+  // búsqueda es la tierra → polo continental de inaccesibilidad.
+  const invert = mode === 'anti-nemo';
+
+  const boundary = [];
+  const searchPts = [];
   for (let y = 0; y < height; y++) {
     const lat   = 90 - ((y + 0.5) * 180) / height;
     const cosL  = Math.cos((lat * Math.PI) / 180);
@@ -45,69 +61,77 @@ async function runNemo({
       const lon = ((x + 0.5) * 360) / width - 180;
       const idx = (y * width + x) * 4;
       const r = maskData[idx];
-      const isLand = oceanIsBlack ? r > threshold : r < threshold;
+      // 1) Clasificación canónica: ¿es este píxel la "frontera" estándar?
+      //    (blanco si oceanIsBlack, negro si no).
+      let isBoundary = oceanIsBlack ? r > threshold : r < threshold;
+      // 2) En anti-Nemo, intercambiamos roles — el píxel que antes era
+      //    frontera ahora es búsqueda y viceversa.
+      if (invert) isBoundary = !isBoundary;
+
       const lamR = (lon * Math.PI) / 180;
       const vx = cosL * Math.cos(lamR);
       const vy = cosL * Math.sin(lamR);
       const vz = sinL;
-      if (isLand) {
-        land.push(vx, vy, vz);
+      if (isBoundary) {
+        boundary.push(vx, vy, vz);
       } else {
-        ocean.push({ lat, lon, vx, vy, vz });
+        searchPts.push({ lat, lon, vx, vy, vz });
       }
     }
   }
 
-  if (land.length === 0) {
+  if (boundary.length === 0) {
     self.postMessage({
       type: 'done',
-      best: { lat: 0, lon: 0, d: Math.PI * radiusKm, note: 'Sin tierra' },
+      best: { lat: 0, lon: 0, d: Math.PI * radiusKm, note: 'No boundary pixels' },
     });
     return;
   }
-  if (ocean.length === 0) {
+  if (searchPts.length === 0) {
     self.postMessage({
       type: 'done',
-      best: { lat: 0, lon: 0, d: 0, note: 'Sin océano' },
+      best: { lat: 0, lon: 0, d: 0, note: 'No search region' },
     });
     return;
   }
 
-  const LX = new Float32Array(land.length / 3);
-  const LY = new Float32Array(land.length / 3);
-  const LZ = new Float32Array(land.length / 3);
-  for (let i = 0; i < LX.length; i++) {
-    LX[i] = land[i * 3];
-    LY[i] = land[i * 3 + 1];
-    LZ[i] = land[i * 3 + 2];
+  // Empaquetamos la frontera en typed arrays (cache-friendly + sin
+  // overhead de objetos). Mismo nombre BX/BY/BZ para 'boundary'.
+  const BX = new Float32Array(boundary.length / 3);
+  const BY = new Float32Array(boundary.length / 3);
+  const BZ = new Float32Array(boundary.length / 3);
+  for (let i = 0; i < BX.length; i++) {
+    BX[i] = boundary[i * 3];
+    BY[i] = boundary[i * 3 + 1];
+    BZ[i] = boundary[i * 3 + 2];
   }
 
-  // Mezclamos los oceanos en orden aleatorio para que los anillos
+  // Mezclamos los candidatos en orden aleatorio para que los anillos
   // aparezcan repartidos por toda la esfera, no en barrido horizontal.
-  shuffle(ocean);
+  shuffle(searchPts);
 
-  const nLand  = LX.length;
-  const nOcean = ocean.length;
+  const nBoundary = BX.length;
+  const nSearch   = searchPts.length;
 
   // === Fase 2: escaneo principal ===
   self.postMessage({ type: 'phase', phase: 'scan' });
 
   let best = { lat: 0, lon: 0, d: 0 };
-  const batchSize = Math.max(20, Math.ceil(nOcean / BATCH_COUNT));
+  const batchSize = Math.max(20, Math.ceil(nSearch / BATCH_COUNT));
 
-  for (let batchStart = 0; batchStart < nOcean; batchStart += batchSize) {
-    const batchEnd = Math.min(batchStart + batchSize, nOcean);
+  for (let batchStart = 0; batchStart < nSearch; batchStart += batchSize) {
+    const batchEnd = Math.min(batchStart + batchSize, nSearch);
 
     // Muestra de candidatos del lote para animación (4 por lote)
     const samples = [];
 
     for (let i = batchStart; i < batchEnd; i++) {
-      const p = ocean[i];
+      const p = searchPts[i];
       const dotThreshold = best.d > 0 ? Math.cos(best.d / radiusKm) : 1.0;
 
       let maxDot = -1;
-      for (let j = 0; j < nLand; j++) {
-        const dot = p.vx * LX[j] + p.vy * LY[j] + p.vz * LZ[j];
+      for (let j = 0; j < nBoundary; j++) {
+        const dot = p.vx * BX[j] + p.vy * BY[j] + p.vz * BZ[j];
         if (dot > maxDot) {
           maxDot = dot;
           if (maxDot >= dotThreshold) break;  // early exit
@@ -120,7 +144,7 @@ async function runNemo({
           best = { lat: p.lat, lon: p.lon, d };
           self.postMessage({
             type: 'best',
-            pct: i / nOcean,
+            pct: i / nSearch,
             current: { lat: p.lat, lon: p.lon },
             best,
           });
@@ -136,8 +160,8 @@ async function runNemo({
     // Reporte de progreso + muestras de "current"
     self.postMessage({
       type: 'progress',
-      pct: batchEnd / nOcean,
-      current: samples[samples.length - 1] || { lat: ocean[batchEnd - 1].lat, lon: ocean[batchEnd - 1].lon },
+      pct: batchEnd / nSearch,
+      current: samples[samples.length - 1] || { lat: searchPts[batchEnd - 1].lat, lon: searchPts[batchEnd - 1].lon },
       best,
       samples,
     });
@@ -148,12 +172,12 @@ async function runNemo({
 
   // === Fase 3: refinamiento sub-pixel ===
   self.postMessage({ type: 'phase', phase: 'refine' });
-  best = await refineSubPixel(best, LX, LY, LZ, radiusKm);
+  best = await refineSubPixel(best, BX, BY, BZ, radiusKm);
 
   self.postMessage({ type: 'done', best });
 }
 
-async function refineSubPixel(seed, LX, LY, LZ, radiusKm) {
+async function refineSubPixel(seed, BX, BY, BZ, radiusKm) {
   let { lat, lon, d } = seed;
   let halfWindow = 2.0;
   let step = halfWindow / 5;
@@ -171,8 +195,8 @@ async function refineSubPixel(seed, LX, LY, LZ, radiusKm) {
         const vy = cosL * Math.sin(lamR);
         const vz = sinL;
         let maxDot = -1;
-        for (let j = 0; j < LX.length; j++) {
-          const dot = vx * LX[j] + vy * LY[j] + vz * LZ[j];
+        for (let j = 0; j < BX.length; j++) {
+          const dot = vx * BX[j] + vy * BY[j] + vz * BZ[j];
           if (dot > maxDot) maxDot = dot;
         }
         const dd = radiusKm * Math.acos(Math.max(-1, Math.min(1, maxDot)));

@@ -20,7 +20,7 @@
       <span class="tag">Planetary pole of inaccessibility</span>
     </div>
     <div class="frame frame-top-right">
-      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v0.2</span>
+      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v0.4</span>
     </div>
 
     <!-- Hero title -->
@@ -93,6 +93,47 @@
       </label>
 
       <p id="planet-description" class="planet-description-panel" hidden></p>
+
+      <!-- Search-mode toggle (Nemo / Anti-Nemo) -->
+      <div class="field" id="mode-field">
+        <span>Search mode</span>
+        <div class="mode-toggle" role="tablist" aria-label="Search mode">
+          <button type="button"
+                  class="mode-btn active"
+                  data-mode="nemo"
+                  id="mode-btn-nemo"
+                  role="tab"
+                  aria-selected="true">
+            Nemo
+            <small>ocean → coast</small>
+          </button>
+          <button type="button"
+                  class="mode-btn"
+                  data-mode="anti-nemo"
+                  id="mode-btn-anti"
+                  role="tab"
+                  aria-selected="false"
+                  title="Find the land point farthest from any coastline">
+            Anti-Nemo
+            <small>land → coast</small>
+          </button>
+        </div>
+        <small class="hint" id="mode-hint">
+          Pole of inaccessibility on the ocean.
+        </small>
+      </div>
+
+      <!-- Texture ↔ mask fade slider -->
+      <div class="field" id="view-field">
+        <span>Surface view</span>
+        <div class="slider-row">
+          <span class="slider-label slider-label-left">Visual</span>
+          <input type="range" id="mask-slider"
+                 min="0" max="100" value="0"
+                 aria-label="Visual texture to algorithm mask blend" />
+          <span class="slider-label slider-label-right">Mask</span>
+        </div>
+      </div>
 
       <div class="field" id="custom-upload-field" hidden>
         <span>Custom planet builder</span>
@@ -172,7 +213,7 @@
       </div>
 
       <div id="result-box" class="result-box" hidden>
-        <h3>Nemo point</h3>
+        <h3 id="result-title">Nemo point</h3>
         <p><span>Latitude</span><strong id="result-lat">—</strong></p>
         <p><span>Longitude</span><strong id="result-lon">—</strong></p>
         <p><span>Distance to boundary</span><strong id="result-d">—</strong></p>
@@ -230,6 +271,32 @@
             <li>The candidate with the largest minimum-distance is the Nemo point.</li>
             <li>Refine sub-pixel with a 4-level local grid search.</li>
           </ol>
+
+          <h3>Two modes 🆕</h3>
+          <p>
+            <strong>Nemo</strong> is the default — the most remote ocean
+            point from any coast. <strong>Anti-Nemo</strong> flips the
+            algorithm: now we search inside the <em>land</em> for the spot
+            farthest from any sea boundary (the "continental pole of
+            inaccessibility"). Only available for bodies with real liquid
+            — on Mars, the Moon, Venus, Mercury and Pluto the boundary is
+            already a proxy, so inverting it wouldn't be geologically
+            meaningful.
+          </p>
+          <p class="dim">
+            For reference, Earth's continental pole of inaccessibility is
+            in Xinjiang, China, ~2,500 km from the nearest coast.
+          </p>
+
+          <h3>Surface view slider 🆕</h3>
+          <p>
+            The slider under <em>Surface view</em> fades between the visual
+            texture of the body and the <strong>black-and-white mask</strong>
+            the algorithm actually consumes — the geometric ground truth
+            of what counts as ocean (search region) versus land (boundary).
+            Useful for debugging or just appreciating how each body's
+            mask was built.
+          </p>
 
           <h3>What you see during the calculation</h3>
           <ul>

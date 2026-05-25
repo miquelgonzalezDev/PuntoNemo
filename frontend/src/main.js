@@ -17,6 +17,12 @@ const ui = setupUI({
   onCalculate:    () => startCalculation(),
   onExoSearch:    (q) => searchExoplanets(q),
   onExoPick:      (p) => loadExoplanet(p),
+  // Slider drives the mask↔texture blend uniform directly. Three.js is
+  // responsible for re-rendering on the next frame; we just push the value.
+  onMaskMix:      (v) => sceneApi.setMaskMix(v),
+  // Mode changes don't need anything beyond UI state — the worker reads
+  // ui.getMode() at calculation start.
+  onModeChange:   () => { /* state is read at run time */ },
 });
 
 // === State ===
@@ -57,6 +63,16 @@ async function usePlanet(p) {
   ui.setNemoRadius(null);
   ui.showResult(null);
   ui.setProgress(0, 'idle');
+  // Anti-Nemo is only meaningful for bodies with real liquid. Catalogue
+  // planets carry an explicit `hasLiquid` flag; custom and exoplanet
+  // builds default to "available" since the user chooses what the mask
+  // means. We let ui.js handle the implicit demotion to 'nemo' when
+  // Anti-Nemo becomes unavailable.
+  const liquid = p.hasLiquid !== false;     // undefined → true
+  ui.setAntiNemoAvailable(liquid);
+  // Reset the slider to the visual texture on planet change — switching
+  // bodies with the mask half-revealed is jarring.
+  ui.setMaskMix(0);
   await sceneApi.setPlanet(p);
 }
 
@@ -306,6 +322,10 @@ async function startCalculation() {
       radiusKm: activePlanet.radiusKm,
       threshold: 128,
       oceanIsBlack: true,
+      // Read the mode at start-time so toggling it mid-run can't corrupt
+      // the active calculation (the slider/toggle stay clickable but the
+      // worker only sees what was sent at postMessage).
+      mode: ui.getMode(),
     },
     [copy.buffer],
   );
