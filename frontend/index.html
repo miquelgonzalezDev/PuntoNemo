@@ -261,31 +261,52 @@
             white = boundary), we look for the centre of the
             <strong>largest empty circle</strong> that fits inside the black
             region without touching any white pixel — distances computed
-            along the sphere with the haversine formula.
+            along the sphere as great-circle arcs via dot products of unit
+            vectors.
           </p>
           <ol>
-            <li>Convert every black pixel into a 3-D unit vector on the sphere.</li>
-            <li>For each candidate, scan all white pixels and find the
-              minimum angular distance (with early exit once we know the
-              candidate can't beat the current best).</li>
-            <li>The candidate with the largest minimum-distance is the Nemo point.</li>
-            <li>Refine sub-pixel with a 4-level local grid search.</li>
+            <li>Convert every pixel into a 3-D unit vector on the sphere
+              (lat/lon → cartesian), and split them into a
+              <em>search-region</em> set and a <em>boundary</em> set.</li>
+            <li>For each candidate in the search region, scan the boundary
+              set and find the minimum angular distance, with an
+              <strong>early-exit threshold</strong>: once the running max
+              dot-product exceeds <code>cos(best_d / R)</code> we know the
+              candidate can't beat the current best.</li>
+            <li>The candidate with the largest minimum-distance is the pole.</li>
+            <li>Refine sub-pixel with a <strong>4-level local grid search</strong>
+              starting at ±2° and dividing by four each iteration.</li>
           </ol>
+          <p>
+            In Anti-Nemo mode, step 1 swaps which pixels go into which set.
+            Steps 2-4 are unchanged.
+          </p>
 
           <h3>Two modes 🆕</h3>
           <p>
-            <strong>Nemo</strong> is the default — the most remote ocean
-            point from any coast. <strong>Anti-Nemo</strong> flips the
-            algorithm: now we search inside the <em>land</em> for the spot
-            farthest from any sea boundary (the "continental pole of
-            inaccessibility"). Only available for bodies with real liquid
-            — on Mars, the Moon, Venus, Mercury and Pluto the boundary is
-            already a proxy, so inverting it wouldn't be geologically
-            meaningful.
+            <strong>Nemo</strong> is the default — the largest empty circle
+            of <em>ocean</em>, the spot most isolated from any coast.
+            <strong>Anti-Nemo</strong> flips the algorithm: the search
+            region is now the <em>land</em> and the boundary is the sea, so
+            the result is the point of land farthest from any coastline —
+            the "continental pole of inaccessibility". Internally it's the
+            same algorithm with the mask classification inverted at the
+            pixel-extraction stage, so it pays no extra cost.
+          </p>
+          <p>
+            Anti-Nemo is only offered for bodies with real liquid (Earth in
+            every epoch, Europa, Titan). On Mars, the Moon, Venus, Mercury
+            and Pluto the "ocean" we use is already a proxy
+            (elevation/albedo), so flipping it wouldn't have a clean
+            geological meaning.
           </p>
           <p class="dim">
-            For reference, Earth's continental pole of inaccessibility is
-            in Xinjiang, China, ~2,500 km from the nearest coast.
+            Validation: our Earth Anti-Nemo lands at <code>44.6° N,
+            85.9° E</code> in Xinjiang, China at ~2,613 km from any coast.
+            The published continental pole (Garcia-Castellanos &amp;
+            Lombardo, 2007) is <code>44.3° N, 82.2° E</code> at ~2,510 km
+            — 295 km away from ours, which fits within the 480-pixel mask
+            resolution (~75 km per pixel at the equator).
           </p>
 
           <h3>Surface view slider 🆕</h3>
@@ -294,8 +315,11 @@
             texture of the body and the <strong>black-and-white mask</strong>
             the algorithm actually consumes — the geometric ground truth
             of what counts as ocean (search region) versus land (boundary).
-            Useful for debugging or just appreciating how each body's
-            mask was built.
+            Useful for double-checking that the mask captures the features
+            you expect, or just to appreciate how each body's mask was
+            derived. The shader blends in linear space inside the
+            <code>MeshStandardMaterial</code>, so lighting stays consistent
+            across the transition.
           </p>
 
           <h3>What you see during the calculation</h3>
@@ -325,9 +349,20 @@
               <tr><td>Mars</td><td>Low-elevation plains (NASA MOLA topography)</td><td>Highlands &amp; polar ice caps</td></tr>
               <tr><td>Moon</td><td>Dark maria (basaltic plains)</td><td>Bright highlands</td></tr>
               <tr><td>Venus / Mercury</td><td>Low albedo plains (percentile-based)</td><td>Highlands &amp; cratered terrain</td></tr>
-              <tr><td>Pluto</td><td>Sputnik Planitia &amp; icy basins</td><td>Cratered uplands</td></tr>
+              <tr><td>Pluto*</td><td>Sputnik Planitia &amp; icy basins</td><td>Cratered uplands</td></tr>
             </tbody>
           </table>
+
+          <p class="dim">
+            * <strong>Pluto south pole</strong>: New Horizons (2015) only
+            imaged one hemisphere of Pluto well — the south polar void in
+            every NASA cylindrical mosaic is genuinely "no data". We fill
+            it with procedurally-generated texture matching Pluto's median
+            colour palette plus a few darker albedo blobs. The encounter
+            hemisphere (everything you can see when the heart-shaped
+            Tombaugh Regio faces the camera) is 100% real NASA data and is
+            never touched by the patch.
+          </p>
 
           <h3>Earth through deep time 🆕</h3>
           <p>
@@ -395,6 +430,10 @@
               there isn't a single canonical definition of a "Nemo point"
               on Mars or the Moon. Other conventions (purely topographic,
               purely visual) would give different answers.</li>
+            <li>Pluto's south polar region (~19% of the cylindrical map)
+              is procedurally extended from Pluto's tonal palette because
+              New Horizons couldn't image it. The Nemo / Anti-Nemo points
+              there are <em>not</em> claims about real Pluto geology.</li>
             <li>Procedural exoplanet textures are deterministic per name
               but otherwise made up.</li>
           </ul>

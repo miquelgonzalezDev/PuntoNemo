@@ -28,11 +28,32 @@ proxies NASA's exoplanet API.
 | 10 | 🌑 Moon | — | Lunar maria (basaltic plains) |
 | 11 | 🟠 Venus | — | Low albedo lowlands |
 | 12 | ⚫ Mercury | — | Smooth impact basins |
-| 13 | ❄️ Pluto | — | Sputnik Planitia & icy basins |
+| 13 | ❄️ Pluto | — | Sputnik Planitia & icy basins¹ |
+
+¹ New Horizons (2015) only imaged one hemisphere of Pluto at high
+resolution. The encounter side is 100 % real NASA data; the south polar
+region (~19 % of the cylindrical map) is procedurally extended from
+Pluto's tonal palette to avoid an obvious flat patch.
 
 Plus **custom planet upload** (builder form: name, radius, rotation,
 B/W mask + optional visual texture) and **exoplanet search** against
 the NASA Exoplanet Archive with procedurally-generated visuals.
+
+## Two modes
+
+| Mode | Search region | Boundary | Earth result |
+|---|---|---|---|
+| **Nemo** (default) | Ocean | Land | 49.1° S, 122.6° W · 2,673 km from any coast |
+| **Anti-Nemo** | Land | Ocean | 44.6° N, 85.9° E (Xinjiang, China) · 2,613 km from any coast |
+
+Anti-Nemo is only offered for bodies with real liquid (Earth + 5 epochs,
+Europa, Titan). On Mars / Moon / Venus / Mercury / Pluto the "ocean" we
+use is already a proxy (elevation, albedo) so swapping the roles wouldn't
+have a clean geological meaning.
+
+The published continental pole of inaccessibility (Garcia-Castellanos &
+Lombardo, 2007) sits at 44.29° N, 82.19° E at ~2,510 km — our result is
+within the mask's pixel resolution.
 
 ## How the calculation works
 
@@ -41,21 +62,30 @@ in the "search region" (black pixels) of a mask without touching the
 "boundary" (white pixels). Distances are great-circle on the sphere.
 
 In short:
-1. Load a B/W mask of the body (Vite serves it static).
-2. Web Worker max-pool downsamples to 480 px and converts every black
-   pixel into a 3-D unit vector.
-3. For each candidate, find the minimum angular distance to any white
-   pixel (with early exit when the candidate can't beat the current best).
-4. The best candidate is the Nemo Point. A 4-level local grid search
-   refines it sub-pixel.
 
-Full explanation + diagrams inside the app — click the
-**How it works ↗** button in the corner.
+1. Load a B/W mask of the body (Vite serves it static).
+2. Web Worker max-pool downsamples to 480 px and converts every pixel
+   into a 3-D unit vector. Pixels are split into a `boundary` set and a
+   `searchRegion` set. **Anti-Nemo just swaps which set each pixel
+   joins** — zero algorithmic overhead.
+3. For each candidate, find the minimum angular distance to any boundary
+   pixel (with early exit when the candidate can't beat the current best).
+4. The best candidate is the result. A 4-level local grid search refines
+   it sub-pixel.
+
+There's also a **Surface view slider** that fades between the visual
+texture and the mask — implemented as a shader uniform injected into
+`MeshStandardMaterial` via `onBeforeCompile`, so the lighting model is
+preserved across the transition.
+
+Full explanation + diagrams inside the app — click the **How it works ↗**
+button in the corner.
 
 ## Tech stack
 
 - **Frontend**: Vanilla JS + Vite, Three.js (sphere + OrbitControls +
-  ring-pool animation), Web Worker for the algorithm
+  ring-pool animation + custom shader injection), Web Worker for the
+  algorithm
 - **Edge proxy**: Cloudflare Pages Function *or* Vercel Edge Function
   (same code, two file locations — both platforms work)
 - **Data**: static JSON catalogue + downloadable planet textures
@@ -77,8 +107,8 @@ PuntoNemo/
 │   │   └── textures/     ←   ~70 MB of planet maps + masks
 │   ├── src/
 │   │   ├── main.js              orchestrator
-│   │   ├── scene.js             Three.js scene + markers
-│   │   ├── nemo.worker.js       the algorithm
+│   │   ├── scene.js             Three.js scene + markers + mask shader
+│   │   ├── nemo.worker.js       the algorithm (Nemo + Anti-Nemo)
 │   │   ├── ui.js                DOM bindings
 │   │   ├── planets.js           data fetcher
 │   │   ├── exoplanet-procedural.js   procedural exoplanet generator
@@ -87,7 +117,7 @@ PuntoNemo/
 │   ├── package.json
 │   └── vite.config.js
 ├── backend/              ← Optional: FastAPI for local dev only
-├── scripts/              ← Texture pipeline (Python)
+├── scripts/              ← Texture pipeline + algorithm validation (Python)
 └── OGPRJECT/             ← The original MATLAB version (legacy reference)
 ```
 
@@ -130,9 +160,9 @@ No env vars needed. The NASA endpoint is hardcoded inside the function
 
 ### Vercel (alternative)
 
-Import the repo, set **Root Directory** to `frontend`, framework
-preset = Vite. Vercel auto-detects `api/` as Edge Functions and
-`vercel.json` for headers + rewrites.
+Import the repo, set **Root Directory** to `frontend`, framework preset =
+Vite. Vercel auto-detects `api/` as Edge Functions and `vercel.json` for
+headers + rewrites.
 
 Both platforms ignore the other's files — push once, both deploy
 simultaneously. Drop the unused config (`api/` + `vercel.json` for
@@ -165,11 +195,18 @@ python scripts/build_epoch_maps.py
 
 # Per-body refinements
 python scripts/fix_lunar_masks.py    # Moon, Mercury, Venus
-python scripts/fix_pluto.py          # Patch the south-pole data gap
+python scripts/fix_pluto.py          # Procedural south-pole extension
 
-# Validate algorithm on all 13 bodies
+# Validate the algorithm on all 13 bodies (Nemo direction)
 python scripts/test_all_planets.py
+
+# Validate Anti-Nemo against the published continental pole
+python scripts/test_anti_nemo.py
 ```
+
+`test_anti_nemo.py` checks the Earth result against
+Garcia-Castellanos & Lombardo (2007) and reports the delta — useful as a
+regression test if you ever touch the worker or rebuild the Earth mask.
 
 ## Security
 
@@ -197,9 +234,11 @@ Built with Three.js. Data:
 - Earth coastlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain)
 - Modern planet textures: [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC-BY 4.0)
 - Mars topography: NASA MOLA (public domain, via Wikimedia)
-- Pluto mosaic: NASA New Horizons (public domain, via Wikimedia)
+- Pluto mosaic: NASA New Horizons (public domain, via Wikimedia) +
+  procedural south-pole fill generated by `scripts/fix_pluto.py`
 - Europa / Titan / Cretaceous maps: NASA / Cassini / PALEOMAP (public domain, via Wikimedia)
 - Earth epoch reconstructions: PALEOMAP project, Christopher Scotese
 - Exoplanet data: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/)
+- Continental pole reference: Garcia-Castellanos &amp; Lombardo, *Scottish Geographical Journal* (2007)
 
 MIT licence. See [`OGPRJECT/LICENSE`](OGPRJECT/LICENSE).

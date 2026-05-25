@@ -165,7 +165,7 @@
       "mask": "/textures/pluto_mask.png",
       "rotationPeriodH": 153.3,
       "axialTiltDeg": 122.53,
-      "description": "Sputnik Planitia (the 'heart') and other icy basins as search area.",
+      "description": "Sputnik Planitia (the 'heart') and other icy basins as search area. New Horizons (2015) only imaged one hemisphere well, so the south polar region is procedurally extended from Pluto's tonal palette.",
       "category": "dwarf",
       "hasLiquid": false
     }
