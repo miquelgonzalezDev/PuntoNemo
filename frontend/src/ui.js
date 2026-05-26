@@ -349,9 +349,9 @@ export function setupUI({
      * concern, no character likeness.
      */
     flashFish: (mode) => {
-      // 22 % chance. Tuned so repeated searches still feel cohesive
-      // (~1 in 4-5 shows a fish) without flooding the screen.
-      if (Math.random() > 0.22) return;
+      // 35 % chance. Tuned so the fish feels like a frequent treat
+      // (~1 in 3 shows one) without flooding every single search.
+      if (Math.random() > 0.35) return;
 
       const species = mode === 'anti-nemo' ? 'anti' : 'nemo';
 
