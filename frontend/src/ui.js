@@ -122,6 +122,10 @@ export function setupUI({
     modeBtnAnti?.classList.toggle('active', nextMode === 'anti-nemo');
     modeBtnNemo?.setAttribute('aria-selected', nextMode === 'nemo' ? 'true' : 'false');
     modeBtnAnti?.setAttribute('aria-selected', nextMode === 'anti-nemo' ? 'true' : 'false');
+    // Global mode class on <body>: lets every chrome (dropdown highlights,
+    // fish popup) react to mode without each one wiring its own listener.
+    document.body.classList.toggle('mode-nemo', nextMode === 'nemo');
+    document.body.classList.toggle('mode-anti', nextMode === 'anti-nemo');
     if (modeHint) {
       modeHint.textContent =
         !antiAvailable && nextMode === 'nemo'
@@ -198,10 +202,30 @@ export function setupUI({
   return {
     setPlanetCatalog: (planets) => {
       clearChildren(select);
-      for (const p of planets) {
+      // Sort: tier-1 bodies (real liquid → algorithm gives geologically
+      // meaningful results) come first, followed by a separator, then
+      // the proxy bodies (Mars/Moon/Venus/Mercury/Pluto where the
+      // "ocean" is an elevation or albedo equivalence).
+      const tier1 = planets.filter(p => p.hasLiquid);
+      const tier2 = planets.filter(p => !p.hasLiquid);
+      for (const p of tier1) {
         const o = document.createElement('option');
         o.value = p.id;
         o.textContent = p.displayName || p.name;
+        o.className = 'option-real';
+        select.appendChild(o);
+      }
+      if (tier1.length && tier2.length) {
+        const sepTier = document.createElement('option');
+        sepTier.disabled = true;
+        sepTier.textContent = '── proxy boundaries ──';
+        select.appendChild(sepTier);
+      }
+      for (const p of tier2) {
+        const o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.displayName || p.name;
+        o.className = 'option-proxy';
         select.appendChild(o);
       }
       const sep = document.createElement('option');
@@ -308,6 +332,37 @@ export function setupUI({
     /** Current mode getter used at calculation time. */
     getMode: () => currentMode,
 
+    /**
+     * Briefly flash a stylized fish (clownfish for Nemo, blue tang for
+     * Anti-Nemo) in the bottom-right of the screen during a search.
+     * Pure cosmetic Easter egg — no copyright issues since the SVGs are
+     * generic illustrations of the real biological species, not Pixar
+     * character likenesses. A different variant is chosen on each call
+     * so repeated searches don't always show the same fish.
+     */
+    flashFish: (mode) => {
+      const species = mode === 'anti-nemo' ? 'anti' : 'nemo';
+      // Hide every fish first so a previous one in mid-animation
+      // doesn't overlap the new one.
+      for (const el of document.querySelectorAll('.fish-popup')) {
+        el.classList.remove('show');
+      }
+      // Pick a random variant for the chosen species.
+      const candidates = document.querySelectorAll(
+        `.fish-popup[data-species="${species}"]`
+      );
+      if (!candidates.length) return;
+      const chosen = candidates[(Math.random() * candidates.length) | 0];
+      // Force a reflow so re-adding the class restarts the animation.
+      chosen.offsetWidth;
+      chosen.classList.add('show');
+      setTimeout(() => chosen.classList.remove('show'), 4200);
+      // Underwater bubble sound — generated on the fly via Web Audio so
+      // we ship no audio files. Cheap and respects autoplay policy
+      // (this call always follows a user click on "Run search").
+      playBubbleSound();
+    },
+
     showResult: (result) => {
       const box = $('result-box');
       if (!result) { box.hidden = true; return; }
@@ -317,6 +372,65 @@ export function setupUI({
       $('result-d').textContent   = result.d.toFixed(0) + ' km';
     },
   };
+}
+
+// ----------------------------------------------------------------------
+// Bubble sound (Web Audio — no audio files shipped, zero deps).
+//
+// A soft underwater "blub" synthesised from two short sine sweeps
+// through a lowpass filter. Volume is intentionally low (~0.08 gain)
+// so it doesn't startle the user; total duration ~0.5 s. The first
+// AudioContext is created lazily on the user's first interaction
+// (Run search click) to respect the browser autoplay policy.
+// ----------------------------------------------------------------------
+let _audioCtx = null;
+
+function playBubbleSound() {
+  try {
+    if (!_audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      _audioCtx = new Ctx();
+    }
+    // Safari sometimes leaves the context suspended until user gesture.
+    if (_audioCtx.state === 'suspended') _audioCtx.resume();
+
+    const ctx = _audioCtx;
+    const now = ctx.currentTime;
+
+    // Shared lowpass to give the sound an "underwater muffled" quality.
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1100;
+    filter.connect(ctx.destination);
+
+    // Bubble #1: pitch sweep up then down — the "blub" core.
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(380, now);
+    osc1.frequency.exponentialRampToValueAtTime(820, now + 0.06);
+    osc1.frequency.exponentialRampToValueAtTime(480, now + 0.30);
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0, now);
+    g1.gain.linearRampToValueAtTime(0.08, now + 0.02);
+    g1.gain.exponentialRampToValueAtTime(0.0008, now + 0.45);
+    osc1.connect(g1); g1.connect(filter);
+    osc1.start(now); osc1.stop(now + 0.50);
+
+    // Bubble #2: smaller secondary blip a beat later, for character.
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(640, now + 0.16);
+    osc2.frequency.exponentialRampToValueAtTime(320, now + 0.42);
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0, now + 0.16);
+    g2.gain.linearRampToValueAtTime(0.04, now + 0.18);
+    g2.gain.exponentialRampToValueAtTime(0.0008, now + 0.46);
+    osc2.connect(g2); g2.connect(filter);
+    osc2.start(now + 0.16); osc2.stop(now + 0.48);
+  } catch (_e) {
+    // Cosmetic only — silent failure is fine.
+  }
 }
 
 function setMiniMetric(key, value) {

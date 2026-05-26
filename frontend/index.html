@@ -10,8 +10,111 @@
           href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,700;9..144,900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23ff5d3f'/%3E%3C/svg%3E" />
   </head>
-  <body>
+  <body class="mode-nemo">
     <canvas id="scene"></canvas>
+
+    <!-- Fish popups (cosmetic Easter egg during searches).
+         These are stylized illustrations of the real species
+         (Amphiprion ocellaris clownfish, Paracanthurus hepatus blue tang)
+         — no character likeness, no copyright concern.
+         Two variants per species; ui.flashFish() picks one at random. -->
+
+    <!-- ── Clownfish variant A (classic side view) ── -->
+    <div id="fish-popup-nemo-a" class="fish-popup" data-species="nemo" aria-hidden="true">
+      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
+           role="img" aria-label="Stylized clownfish">
+        <path d="M 18 40 L 2 22 L 2 58 Z"
+              fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
+        <ellipse cx="58" cy="40" rx="42" ry="20"
+                 fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2"/>
+        <path d="M 42 22 Q 58 6 76 22"
+              fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M 44 58 Q 56 70 70 58"
+              fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M 86 22 Q 90 40 86 58 L 92 58 Q 96 40 92 22 Z"
+              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 56 22 Q 60 40 56 58 L 64 58 Q 68 40 64 22 Z"
+              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 26 28 Q 28 40 26 52 L 32 52 Q 34 40 32 28 Z"
+              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="98" cy="35" r="4" fill="white" stroke="#1a1a1a" stroke-width="1"/>
+        <circle cx="99" cy="35" r="2" fill="#1a1a1a"/>
+      </svg>
+    </div>
+
+    <!-- ── Clownfish variant B (chunkier juvenile, wider stripes) ── -->
+    <div id="fish-popup-nemo-b" class="fish-popup" data-species="nemo" aria-hidden="true">
+      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
+           role="img" aria-label="Stylized clownfish (juvenile)">
+        <!-- Forked tail with two lobes -->
+        <path d="M 20 40 L 4 18 L 14 38 L 4 62 Z"
+              fill="#f37032" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
+        <!-- Rounder body -->
+        <ellipse cx="60" cy="42" rx="40" ry="24"
+                 fill="#f37032" stroke="#1a1a1a" stroke-width="2"/>
+        <!-- Top fin with bumps -->
+        <path d="M 36 22 Q 48 8 56 22 Q 64 8 72 22 Q 80 8 84 22"
+              fill="#f37032" stroke="#1a1a1a" stroke-width="2"
+              stroke-linejoin="round" stroke-linecap="round"/>
+        <!-- Pectoral fin (closer to head) -->
+        <path d="M 72 50 Q 80 64 82 56 Z"
+              fill="#f37032" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
+        <!-- Two thick white stripes -->
+        <path d="M 32 25 Q 28 42 33 60 L 44 60 Q 39 42 43 25 Z"
+              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 70 22 Q 66 42 72 62 L 82 62 Q 77 42 81 22 Z"
+              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- Larger eye, friendlier expression -->
+        <circle cx="96" cy="37" r="5" fill="white" stroke="#1a1a1a" stroke-width="1"/>
+        <circle cx="97" cy="37" r="2.5" fill="#1a1a1a"/>
+        <circle cx="98" cy="36" r="0.8" fill="white"/>
+      </svg>
+    </div>
+
+    <!-- ── Blue tang variant A (classic side view) ── -->
+    <div id="fish-popup-anti-a" class="fish-popup" data-species="anti" aria-hidden="true">
+      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
+           role="img" aria-label="Stylized blue tang">
+        <path d="M 18 40 L 2 18 L 2 62 Z"
+              fill="#ffd84a" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
+        <ellipse cx="58" cy="40" rx="42" ry="22"
+                 fill="#1f6fd0" stroke="#0a1a3c" stroke-width="2"/>
+        <path d="M 35 25 Q 75 28 86 38 Q 82 52 38 56 Q 28 40 35 25 Z"
+              fill="#0a1a3c"/>
+        <path d="M 35 19 Q 58 4 80 19 L 78 24 Q 58 12 38 24 Z"
+              fill="#ffd84a" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M 42 61 Q 58 70 74 61 L 72 64 Q 58 70 44 64 Z"
+              fill="#ffd84a" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="96" cy="34" r="4.5" fill="white" stroke="#0a1a3c" stroke-width="1"/>
+        <circle cx="97" cy="34" r="2.2" fill="#0a1a3c"/>
+      </svg>
+    </div>
+
+    <!-- ── Blue tang variant B (lighter, rounder, more cartoony) ── -->
+    <div id="fish-popup-anti-b" class="fish-popup" data-species="anti" aria-hidden="true">
+      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
+           role="img" aria-label="Stylized blue tang (juvenile)">
+        <!-- Crescent yellow tail -->
+        <path d="M 22 40 Q 4 16 8 40 Q 4 64 22 40 Z"
+              fill="#ffe066" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
+        <!-- Plumper body, lighter blue -->
+        <ellipse cx="60" cy="42" rx="40" ry="25"
+                 fill="#3a8be0" stroke="#0a1a3c" stroke-width="2"/>
+        <!-- Lighter palette marking — single curved band -->
+        <path d="M 32 28 Q 60 22 84 36 Q 80 52 38 56 Q 28 40 32 28 Z"
+              fill="#0a1a3c" opacity="0.88"/>
+        <!-- Top yellow fin, more arched -->
+        <path d="M 38 22 Q 60 2 82 22 Q 78 30 60 18 Q 42 30 38 22 Z"
+              fill="#ffe066" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
+        <!-- Smile -->
+        <path d="M 94 42 Q 100 46 102 41"
+              fill="none" stroke="#0a1a3c" stroke-width="1.4" stroke-linecap="round"/>
+        <!-- Big anime-ish eye -->
+        <circle cx="96" cy="34" r="5.5" fill="white" stroke="#0a1a3c" stroke-width="1"/>
+        <circle cx="97" cy="34" r="3" fill="#0a1a3c"/>
+        <circle cx="98.5" cy="33" r="1.1" fill="white"/>
+      </svg>
+    </div>
 
     <!-- Corner tags (minimal, no arbitrary numbering) -->
     <div class="frame frame-top-left">
@@ -20,7 +123,7 @@
       <span class="tag">Planetary pole of inaccessibility</span>
     </div>
     <div class="frame frame-top-right">
-      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v0.4</span>
+      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v1.0</span>
     </div>
 
     <!-- Hero title -->
@@ -478,6 +581,55 @@
             <li>Procedural exoplanet textures are deterministic per name
               but otherwise made up.</li>
           </ul>
+
+          <h3>Privacy 🆕</h3>
+          <p>
+            <strong>Nothing you upload is saved or sent anywhere.</strong>
+            Custom masks and visual textures are decoded, downsampled and
+            passed to the Web Worker entirely inside your browser. The
+            data never leaves the device. There is <strong>no account, no
+            cookies, no analytics, no tracking</strong>. When you refresh
+            the page, every upload is gone.
+          </p>
+          <p>
+            The <em>only</em> network call this app ever makes is the
+            optional <strong>exoplanet search</strong>, which queries
+            NASA's public Exoplanet Archive via a thin proxy edge function
+            (the proxy adds zero logging — it exists only because NASA's
+            TAP service blocks browser CORS).
+          </p>
+
+          <h3>Made by</h3>
+          <p class="modal-credits-line">
+            <strong>Miquel Gonzalez Armenteras</strong> · open-source under
+            the MIT licence · PRs welcome.
+          </p>
+          <div class="credits-links">
+            <a href="https://github.com/Miquel44/PuntoNemo"
+               target="_blank" rel="noopener"
+               aria-label="Source code on GitHub" title="Source code">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.44 9.81 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.04-.02-2.05-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.19 0 0 1.01-.32 3.31 1.23a11.5 11.5 0 0 1 6.02 0c2.3-1.55 3.31-1.23 3.31-1.23.66 1.66.24 2.88.12 3.19.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.89-.01 3.29 0 .32.22.7.83.58C20.56 21.81 24 17.31 24 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+              <span>Source code</span>
+            </a>
+            <a href="https://github.com/Miquel44"
+               target="_blank" rel="noopener"
+               aria-label="GitHub profile" title="GitHub profile">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12 12a5 5 0 1 0-5-5 5.006 5.006 0 0 0 5 5zm0 2c-3.32 0-10 1.67-10 5v3h20v-3c0-3.33-6.68-5-10-5z"/>
+              </svg>
+              <span>@Miquel44</span>
+            </a>
+            <a href="https://www.linkedin.com/in/miquel-gonzalez/"
+               target="_blank" rel="noopener"
+               aria-label="LinkedIn profile" title="LinkedIn">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.55C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/>
+              </svg>
+              <span>LinkedIn</span>
+            </a>
+          </div>
 
           <p class="modal-footer">
             Press <kbd>Esc</kbd> or click outside to close.

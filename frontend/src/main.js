@@ -337,6 +337,9 @@ async function startCalculation() {
   // during the search. The user can re-open it with the chevron in the
   // panel header. (On desktop the class has no visual effect.)
   ui.setPanelCollapsed(true);
+  // Cosmetic: flash the mode's fish for a few seconds. Clownfish for
+  // Nemo, blue tang for Anti-Nemo. Pure Easter egg.
+  ui.flashFish(ui.getMode());
   sceneApi.beginCalculation();
 
   if (!activeMaskCachedData) {

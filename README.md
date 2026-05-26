@@ -7,10 +7,15 @@ Mercury, Pluto, Europa, Titan, plus any custom map you upload or any
 exoplanet from NASA's archive.
 
 **Live:** <https://findingnemo.vercel.app>
+**Repo:** <https://github.com/Miquel44/PuntoNemo>
 
-The 3D rendering, the algorithm, and the mask processing all run **in
-the browser**. The only piece of server is a tiny edge function that
-proxies NASA's exoplanet API.
+Everything — the 3D rendering, the algorithm, the mask processing, the
+procedural exoplanet generator — runs **entirely in the browser**. There
+is no account, no cookies, no analytics, no upload server. The only
+network call this app makes is the optional exoplanet search, which goes
+to NASA's public Exoplanet Archive through a thin proxy edge function
+(no logging — it exists only because NASA's TAP service blocks browser
+CORS).
 
 ## The catalogue
 
@@ -24,11 +29,18 @@ proxies NASA's exoplanet API.
 | 6 | 🌍 Earth — Pangea (250 Ma) | 💧 | Panthalassa global ocean |
 | 7 | 🌍 Earth — Devonian (370 Ma) | 💧 | Early forest era |
 | 8 | 🌍 Earth — Cambrian (510 Ma) | 💧 | Cambrian explosion era |
-| 9 | 🔴 Mars | — | Low elevation plains (NASA MOLA) |
-| 10 | 🌑 Moon | — | Lunar maria (basaltic plains) |
-| 11 | 🟠 Venus | — | Low albedo lowlands |
-| 12 | ⚫ Mercury | — | Smooth impact basins |
-| 13 | ❄️ Pluto | — | Sputnik Planitia & icy basins¹ |
+| 9 | 🔴 Mars | proxy | Low elevation plains (NASA MOLA) |
+| 10 | 🌑 Moon | proxy | Lunar maria (basaltic plains) |
+| 11 | 🟠 Venus | proxy | Low albedo lowlands |
+| 12 | ⚫ Mercury | proxy | Smooth impact basins |
+| 13 | ❄️ Pluto | proxy | Sputnik Planitia & icy basins¹ |
+
+The catalogue is split in two tiers. Bodies with real liquid (rows 1-8)
+produce **geologically meaningful** Nemo points — the algorithm finds
+the genuine remotest ocean point. The other rows use a proxy boundary
+(elevation, albedo) so the result is still a well-defined pole of
+inaccessibility, but in a fictional ocean. The body dropdown highlights
+the tier-1 bodies in colour so the distinction is visible at a glance.
 
 ¹ New Horizons (2015) only imaged one hemisphere of Pluto at high
 resolution. The encounter side is 100 % real NASA data; the south polar
@@ -36,8 +48,9 @@ region (~19 % of the cylindrical map) is procedurally extended from
 Pluto's tonal palette to avoid an obvious flat patch.
 
 Plus **custom planet upload** (builder form: name, radius, rotation,
-B/W mask + optional visual texture) and **exoplanet search** against
-the NASA Exoplanet Archive with procedurally-generated visuals.
+B/W mask **or** colour texture — if you only provide the texture, a mask
+is auto-generated in the browser) and **exoplanet search** against the
+NASA Exoplanet Archive with procedurally-generated visuals.
 
 ## Two modes
 
@@ -81,6 +94,15 @@ preserved across the transition.
 Full explanation + diagrams inside the app — click the **How it works ↗**
 button in the corner.
 
+## Privacy
+
+- No account, no cookies, no analytics, no tracking.
+- Uploaded masks/textures are processed in your browser — never sent to
+  any server. Reload the page and they're gone.
+- The only outbound network call is the optional exoplanet search to
+  NASA's public Exoplanet Archive (via a zero-logging proxy needed only
+  for CORS).
+
 ## Tech stack
 
 - **Frontend**: Vanilla JS + Vite, Three.js (sphere + OrbitControls +
@@ -106,12 +128,13 @@ PuntoNemo/
 │   │   │   └── planets.json
 │   │   └── textures/     ←   ~70 MB of planet maps + masks
 │   ├── src/
-│   │   ├── main.js              orchestrator
-│   │   ├── scene.js             Three.js scene + markers + mask shader
-│   │   ├── nemo.worker.js       the algorithm (Nemo + Anti-Nemo)
-│   │   ├── ui.js                DOM bindings
-│   │   ├── planets.js           data fetcher
-│   │   ├── exoplanet-procedural.js   procedural exoplanet generator
+│   │   ├── main.js                  orchestrator
+│   │   ├── scene.js                 Three.js scene + markers + mask shader
+│   │   ├── nemo.worker.js           the algorithm (Nemo + Anti-Nemo)
+│   │   ├── ui.js                    DOM bindings
+│   │   ├── planets.js               data fetcher
+│   │   ├── mask-generator.js        auto B/W mask from a colour texture
+│   │   ├── exoplanet-procedural.js  procedural exoplanet generator
 │   │   └── style.css
 │   ├── vercel.json       ← Vercel config (rewrites + headers)
 │   ├── package.json
@@ -220,6 +243,18 @@ regression test if you ever touch the worker or rebuild the Earth mask.
   characters stripped (Trojan Source defence), ADQL escaped, generic
   error messages, 20 s timeout, errors not cached.
 
+## Contributing
+
+Open-source under the MIT licence — PRs welcome. Ideas worth tackling:
+
+- More moons with real liquid (Enceladus, Ganymede, …)
+- Better visual far-side reconstruction for Pluto (the current
+  procedural fill is honest but not pretty)
+- Charon, Triton, Io and other airless rocky moons
+- A "drop a sphere render" detector that warns the user before
+  auto-generating a mask from an obviously non-equirectangular image
+- Better procedural exoplanet variety (ring systems, clouds, etc.)
+
 ## The MATLAB origin
 
 This project started years ago as a MATLAB script my brother and I were
@@ -229,7 +264,13 @@ the published Earth Nemo) lives in
 
 ## Credits
 
-Built with Three.js. Data:
+Built with Three.js by **Miquel Gonzalez Armenteras**.
+
+- [GitHub profile](https://github.com/Miquel44)
+- [Source code](https://github.com/Miquel44/PuntoNemo)
+- [LinkedIn](https://www.linkedin.com/in/miquel-gonzalez/)
+
+Data:
 
 - Earth coastlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain)
 - Modern planet textures: [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC-BY 4.0)
@@ -241,4 +282,17 @@ Built with Three.js. Data:
 - Exoplanet data: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/)
 - Continental pole reference: Garcia-Castellanos &amp; Lombardo, *Scottish Geographical Journal* (2007)
 
-MIT licence. See [`OGPRJECT/LICENSE`](OGPRJECT/LICENSE).
+The clownfish and blue-tang Easter-egg illustrations are original
+stylized drawings of the real biological species (*Amphiprion ocellaris*
+and *Paracanthurus hepatus*) and are not derived from any film or
+character likeness.
+
+## Licence
+
+The Finding Nemo **web app** (`frontend/`, `backend/`, `scripts/`,
+project root) is released under the **MIT licence** — see [`LICENSE`](LICENSE).
+
+The original **MATLAB script** under [`OGPRJECT/`](OGPRJECT/) keeps its
+original **GPLv3** licence (see [`OGPRJECT/LICENSE`](OGPRJECT/LICENSE)).
+Re-using the MATLAB code triggers the copyleft; re-using the web app
+code is MIT.
