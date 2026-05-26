@@ -447,6 +447,43 @@ body {
   z-index: 20;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  /* Cap height so the panel never grows beyond the viewport when the
+     custom/exoplanet forms expand. Internal scroll keeps every control
+     reachable — primary CTAs no longer disappear under the fold. */
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Compact scrollbar inside the panel — visible enough to signal "there's
+   more below" without dominating the glassmorphism. */
+.hud-panel::-webkit-scrollbar { width: 6px; }
+.hud-panel::-webkit-scrollbar-track { background: transparent; }
+.hud-panel::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+.hud-panel::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* Primary CTAs (Run search, Build planet) stick to the bottom of the
+   scrolling panel so they're ALWAYS visible no matter how tall the form
+   above gets. The semi-opaque background covers content scrolling under. */
+.hud-panel .primary-btn {
+  position: sticky;
+  bottom: 0;
+  /* Lift visually with a faint top border + a solid base, so the button
+     reads as a fixed action bar instead of a button floating mid-scroll. */
+  margin-top: 4px;
+  z-index: 2;
+  box-shadow: 0 -10px 14px -8px rgba(5, 5, 7, 0.65);
+}
+.hud-panel .primary-btn-secondary {
+  /* The "Build planet" variant is transparent by default — give it an
+     opaque base so it doesn't reveal scrolled content underneath. */
+  background: var(--bg-soft);
+}
+.hud-panel .primary-btn-secondary:hover {
+  background: rgba(255, 93, 63, 0.12);
 }
 
 .panel-header {
@@ -720,6 +757,55 @@ input[type="range"]:focus::-webkit-slider-thumb {
 .required-mark {
   color: var(--accent);
   font-weight: 700;
+}
+
+/* === Explicit "what kind of image works?" callout for the custom uploader.
+   The original tiny hint was easy to miss — users uploaded sphere
+   renders, photos or square images and got confused when the algorithm
+   failed. This block sits at the top of the builder form and spells out
+   the required format. === */
+.upload-spec {
+  padding: 10px 12px;
+  background: rgba(94, 236, 255, 0.06);
+  border-left: 2px solid var(--accent-c);
+  border-radius: 2px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--fg-soft);
+}
+
+.upload-spec-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent-c);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.upload-spec ol {
+  margin: 4px 0 6px 16px;
+  padding: 0;
+}
+
+.upload-spec li { margin-bottom: 4px; }
+.upload-spec li strong { color: var(--fg); font-weight: 600; }
+
+.upload-spec-hint {
+  font-size: 10.5px;
+  font-style: italic;
+  color: var(--fg-mute);
+  margin-top: 4px;
+}
+
+.upload-spec-hint strong { color: var(--accent); font-style: normal; }
+.upload-spec-hint code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0 4px;
+  border-radius: 2px;
 }
 
 /* Secondary primary-btn variant (outline-ish, less aggressive than main CTA) */

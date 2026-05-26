@@ -138,6 +138,33 @@
       <div class="field" id="custom-upload-field" hidden>
         <span>Custom planet builder</span>
 
+        <!-- Explicit "what to upload" callout — the algorithm only works if
+             the input follows this exact format, so make it impossible to
+             miss instead of hiding it in a small hint underneath. -->
+        <div class="upload-spec">
+          <p class="upload-spec-title">What kind of image works?</p>
+          <ol>
+            <li><strong>Equirectangular projection</strong> (2:1 aspect
+              ratio, like a world map flattened into a rectangle). The
+              left edge wraps to the right edge.</li>
+            <li><strong>Black-and-white mask</strong>: pure
+              <strong>black</strong> pixels mark the search region
+              (where the algorithm looks for the Nemo point — typically
+              the ocean or whatever counts as "empty"), pure
+              <strong>white</strong> pixels mark the boundary
+              (what the algorithm has to stay away from — coastlines,
+              obstacles).</li>
+            <li>PNG, JPEG or WebP · ≤ 8 MB · ≤ 4096 × 4096 px.</li>
+          </ol>
+          <p class="upload-spec-hint">
+            Sphere renders or screenshots <strong>won't work</strong> —
+            the algorithm reads each pixel as a (lat, lon) sample, so it
+            expects a flat cylindrical map. If unsure, drag any
+            <em>existing mask</em> from <code>frontend/public/textures/</code>
+            into the input as a reference.
+          </p>
+        </div>
+
         <div class="custom-form-grid">
           <label class="sub-field">
             <span>Name</span>
@@ -161,7 +188,7 @@
           <input type="file" id="custom-mask"
                  accept="image/png,image/jpeg,image/webp" />
           <small class="hint">
-            White = boundary · Black = search region.
+            Required. White = boundary · Black = search region.
           </small>
         </label>
 
@@ -170,7 +197,8 @@
           <input type="file" id="custom-texture"
                  accept="image/png,image/jpeg,image/webp" />
           <small class="hint">
-            Colour map shown on the sphere. Defaults to the mask if empty.
+            Colour map shown on the sphere. If empty, the mask is used as
+            the visual too.
           </small>
         </label>
 
@@ -189,15 +217,21 @@
         <div class="exo-warning">
           <span class="exo-warn-tag">/&nbsp; synthetic visualisation</span>
           <p>
-            We have <strong>no real surface maps</strong> for exoplanets.
-            The texture you see is procedurally generated from the planet's
-            temperature, radius and name — the Nemo point is computed on
-            this <strong>fictional terrain</strong>, not real geography.
+            <strong>No real surface maps exist for exoplanets.</strong>
+            The texture you see is procedurally generated from the
+            planet's name, temperature and radius — deterministic per name
+            but otherwise invented. The Nemo point is computed on this
+            <strong>fictional terrain</strong>, not real geography.
           </p>
           <p>
-            If you have an actual B/W scan or mask of an exoplanet, pick
-            <strong>"Custom planet (PNG mask)"</strong> from the dropdown
-            and upload it instead.
+            Real values from NASA (radius, equilibrium temperature,
+            discovery year) drive the procedural style, but the surface
+            features themselves are make-believe.
+          </p>
+          <p>
+            If you have an actual B/W mask of an exoplanet (e.g. from a
+            paper or a fan project), pick <strong>"Custom planet (PNG
+            mask)"</strong> from the dropdown and upload it instead.
           </p>
         </div>
       </div>
