@@ -147,21 +147,27 @@
             <li><strong>Equirectangular projection</strong> (2:1 aspect
               ratio, like a world map flattened into a rectangle). The
               left edge wraps to the right edge.</li>
-            <li><strong>Black-and-white mask</strong>: pure
-              <strong>black</strong> pixels mark the search region
-              (where the algorithm looks for the Nemo point — typically
-              the ocean or whatever counts as "empty"), pure
-              <strong>white</strong> pixels mark the boundary
-              (what the algorithm has to stay away from — coastlines,
-              obstacles).</li>
+            <li>Provide <strong>at least one</strong> of: a B/W
+              <strong>mask</strong> or a colour <strong>visual texture</strong>.
+              The mask is what the algorithm actually consumes — black
+              pixels = search region (ocean / empty), white = boundary
+              (coast / obstacle).</li>
             <li>PNG, JPEG or WebP · ≤ 8 MB · ≤ 4096 × 4096 px.</li>
           </ol>
           <p class="upload-spec-hint">
+            <strong>Only have a texture?</strong> Leave "Mask PNG" empty
+            and we'll <strong>auto-generate</strong> a mask from your
+            texture (blue-water detection for Earth-style maps, luma
+            threshold otherwise). The auto mask's resolution matches the
+            texture's, so detail quality depends on your image —
+            high-res maps give crisp coastlines, low-res ones give blocky
+            masks. Use the <em>Surface view</em> slider to sanity-check
+            what was generated.
+          </p>
+          <p class="upload-spec-hint">
             Sphere renders or screenshots <strong>won't work</strong> —
             the algorithm reads each pixel as a (lat, lon) sample, so it
-            expects a flat cylindrical map. If unsure, drag any
-            <em>existing mask</em> from <code>frontend/public/textures/</code>
-            into the input as a reference.
+            expects a flat cylindrical map.
           </p>
         </div>
 
@@ -184,21 +190,22 @@
         </div>
 
         <label class="sub-field-file">
-          <span>Mask PNG <span class="required-mark">*</span></span>
+          <span>Mask PNG (optional if texture provided)</span>
           <input type="file" id="custom-mask"
                  accept="image/png,image/jpeg,image/webp" />
           <small class="hint">
-            Required. White = boundary · Black = search region.
+            White = boundary · Black = search region. Preferred for
+            precise results.
           </small>
         </label>
 
         <label class="sub-field-file">
-          <span>Visual texture (optional)</span>
+          <span>Visual texture (optional if mask provided)</span>
           <input type="file" id="custom-texture"
                  accept="image/png,image/jpeg,image/webp" />
           <small class="hint">
-            Colour map shown on the sphere. If empty, the mask is used as
-            the visual too.
+            Colour map shown on the sphere. If no mask is uploaded, this
+            is also used to <strong>auto-generate</strong> the mask.
           </small>
         </label>
 

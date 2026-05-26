@@ -7,6 +7,7 @@ import {
   fetchPlanets, fetchPlanetById, searchExoplanets, loadMaskImageData,
 } from './planets.js';
 import { generateExoplanetVisuals } from './exoplanet-procedural.js';
+import { generateMaskFromTexture }   from './mask-generator.js';
 
 const canvas = document.getElementById('scene');
 const sceneApi = createScene(canvas);
@@ -103,26 +104,59 @@ const ROTATION_DEFAULT = 24;
 /**
  * Loads a user-built custom planet.
  *
- * @param {File} maskFile      The B/W mask PNG (required).
- * @param {File|null} texFile  Optional separate colour texture; if null,
- *                             the mask is used as the visual too.
- * @param {object} params      { name, radiusKm, rotationPeriodH }
+ * Either `maskFile` or `texFile` is required (or both). If only the
+ * texture is provided, a B/W mask is auto-generated from it via the
+ * mask-generator module — its resolution matches the texture's, and
+ * the detection method (blue / luma) is reported back to the user.
+ *
+ * @param {File|null} maskFile  Optional B/W mask PNG (preferred for accuracy).
+ * @param {File|null} texFile   Optional colour texture; used as visual,
+ *                              and as the source of an auto mask when
+ *                              maskFile is absent.
+ * @param {object} params       { name, radiusKm, rotationPeriodH }
  */
 async function loadCustomFromFile(maskFile, texFile = null, params = {}) {
-  if (!maskFile) return;
+  if (!maskFile && !texFile) return;
   try {
-    validateUploadOrThrow(maskFile);
-    if (texFile) validateUploadOrThrow(texFile);
+    if (maskFile) validateUploadOrThrow(maskFile);
+    if (texFile)  validateUploadOrThrow(texFile);
 
     ui.setPlanetSubtitle('Processing image…');
-    const mask = await readFileToImageData(maskFile);
-    let textureDataUrl = mask.dataUrl;
-    if (texFile) {
+
+    let maskImageData;     // ImageData used by the worker
+    let maskDataUrl;       // mask shown by the surface-view slider
+    let textureDataUrl;    // diffuse map on the sphere
+    let autoMaskInfo = null;     // { method, blueRatio, threshold } if auto-generated
+
+    if (maskFile) {
+      // Explicit user mask. If a separate texture is provided, it becomes
+      // the visual; otherwise the mask doubles as the visual (legacy
+      // behaviour preserved for back-compat).
+      const mask = await readFileToImageData(maskFile);
+      maskImageData = mask.imageData;
+      maskDataUrl   = mask.dataUrl;
+      if (texFile) {
+        const tex = await readFileToImageData(texFile);
+        textureDataUrl = tex.dataUrl;
+      } else {
+        textureDataUrl = mask.dataUrl;
+      }
+    } else {
+      // Texture only → auto-generate the mask from the texture itself.
       const tex = await readFileToImageData(texFile);
       textureDataUrl = tex.dataUrl;
+      const generated = generateMaskFromTexture(tex.imageData);
+      maskImageData = generated.imageData;
+      maskDataUrl   = generated.dataUrl;
+      autoMaskInfo  = {
+        method: generated.method,
+        blueRatio: generated.blueRatio,
+        threshold: generated.threshold,
+      };
     }
 
-    const displayName = sanitiseDisplayName(params.name || maskFile.name);
+    const sourceName = (maskFile || texFile).name;
+    const displayName = sanitiseDisplayName(params.name || sourceName);
     const radiusKm    = clampNumber(
       params.radiusKm, RADIUS_DEFAULT, RADIUS_MIN_KM, RADIUS_MAX_KM,
     );
@@ -137,11 +171,22 @@ async function loadCustomFromFile(maskFile, texFile = null, params = {}) {
       radiusKm,
       rotationPeriodH,
       texture: textureDataUrl,
-      mask:    mask.dataUrl,
+      mask:    maskDataUrl,
     };
-    activeMaskCachedData = mask.imageData;
+    activeMaskCachedData = maskImageData;
     await usePlanet(custom);
-    activeMaskCachedData = mask.imageData;     // usePlanet would have reset it
+    activeMaskCachedData = maskImageData;        // usePlanet would have reset it
+
+    // Tell the user how the mask was derived. The slider lets them
+    // sanity-check it immediately.
+    if (autoMaskInfo) {
+      const methodLabel = autoMaskInfo.method === 'blue'
+        ? 'blue-water detection'
+        : `luma threshold @ ${autoMaskInfo.threshold.toFixed(0)}`;
+      ui.setPlanetSubtitle(
+        `${displayName} · R = ${radiusKm} km · auto mask (${methodLabel})`
+      );
+    }
   } catch (e) {
     console.warn('[upload]', e);
     ui.setPlanetSubtitle('Could not load image: ' + e.message);

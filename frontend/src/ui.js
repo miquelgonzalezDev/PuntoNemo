@@ -141,18 +141,24 @@ export function setupUI({
   });
 
   // --- Custom planet builder ---
-  // Enable the "Build planet" button only when a mask file is selected.
+  // Enable the "Build planet" button when EITHER a mask OR a texture is
+  // selected. main.js auto-generates a mask from the texture when no
+  // explicit mask is given (resolution = texture resolution).
   function refreshCustomLoadState() {
     if (!customLoadBtn) return;
-    customLoadBtn.disabled = !customInput?.files?.length;
+    const hasMask = !!customInput?.files?.length;
+    const hasTex  = !!customTexture?.files?.length;
+    customLoadBtn.disabled = !hasMask && !hasTex;
   }
   customInput?.addEventListener('change', refreshCustomLoadState);
+  customTexture?.addEventListener('change', refreshCustomLoadState);
   // Clicking "Build planet" gathers every form value and the file(s)
-  // and hands them off to main.js.
+  // and hands them off to main.js. Either file is acceptable.
   customLoadBtn?.addEventListener('click', () => {
-    const maskFile = customInput.files?.[0];
-    if (!maskFile || !onCustomMask) return;
-    const texFile = customTexture?.files?.[0] || null;
+    const maskFile = customInput.files?.[0] || null;
+    const texFile  = customTexture?.files?.[0] || null;
+    if (!maskFile && !texFile) return;
+    if (!onCustomMask) return;
     const params = {
       name:          customName?.value.trim() || '',
       radiusKm:      parseFloat(customRadius?.value),
