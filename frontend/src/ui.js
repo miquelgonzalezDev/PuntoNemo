@@ -334,32 +334,72 @@ export function setupUI({
 
     /**
      * Briefly flash a stylized fish (clownfish for Nemo, blue tang for
-     * Anti-Nemo) in the bottom-right of the screen during a search.
-     * Pure cosmetic Easter egg — no copyright issues since the SVGs are
-     * generic illustrations of the real biological species, not Pixar
-     * character likenesses. A different variant is chosen on each call
-     * so repeated searches don't always show the same fish.
+     * Anti-Nemo) somewhere on the screen during a search.
+     *
+     * Behaviour:
+     *   - Fires ~22 % of searches (Easter egg — not every search).
+     *   - Picks a random variant for the species (2 variants each).
+     *   - Random position anywhere in the viewport (padded so the fish
+     *     never gets clipped).
+     *   - Random entry direction (left or right); the SVG mirrors
+     *     itself to face the direction of motion.
+     *
+     * The SVGs are generic illustrations of the real biological species
+     * (Amphiprion ocellaris, Paracanthurus hepatus) — no copyright
+     * concern, no character likeness.
      */
     flashFish: (mode) => {
+      // 22 % chance. Tuned so repeated searches still feel cohesive
+      // (~1 in 4-5 shows a fish) without flooding the screen.
+      if (Math.random() > 0.22) return;
+
       const species = mode === 'anti-nemo' ? 'anti' : 'nemo';
-      // Hide every fish first so a previous one in mid-animation
-      // doesn't overlap the new one.
+
+      // Hide every fish first + clear their positional inline styles so
+      // a previous one in mid-animation doesn't overlap.
       for (const el of document.querySelectorAll('.fish-popup')) {
         el.classList.remove('show');
+        el.style.left = el.style.top = el.style.right = el.style.bottom = '';
       }
-      // Pick a random variant for the chosen species.
+
       const candidates = document.querySelectorAll(
         `.fish-popup[data-species="${species}"]`
       );
       if (!candidates.length) return;
       const chosen = candidates[(Math.random() * candidates.length) | 0];
+
+      // ── Random position ─────────────────────────────────────────────
+      // Pad away from the edges by `pad`, and account for the popup's
+      // own dimensions so the fish never gets clipped by the viewport.
+      const pad   = 32;
+      const popW  = chosen.offsetWidth  || 132;
+      const popH  = chosen.offsetHeight || 88;
+      const maxX  = Math.max(pad, window.innerWidth  - popW - pad);
+      const maxY  = Math.max(pad, window.innerHeight - popH - pad);
+      const x = pad + Math.random() * (maxX - pad);
+      const y = pad + Math.random() * (maxY - pad);
+      chosen.style.left   = `${x}px`;
+      chosen.style.top    = `${y}px`;
+      chosen.style.right  = 'auto';
+      chosen.style.bottom = 'auto';
+
+      // ── Random entry/exit direction ─────────────────────────────────
+      // 50/50 left↔right. The swim animation drifts in that direction,
+      // and the SVG mirrors itself so the fish faces where it's going.
+      const fromLeft = Math.random() < 0.5;
+      chosen.style.setProperty('--fish-enter-x', `${fromLeft ? -60 : 60}px`);
+      chosen.style.setProperty('--fish-exit-x',  `${fromLeft ?  40 : -40}px`);
+      const svg = chosen.querySelector('svg');
+      if (svg) svg.style.transform = fromLeft ? 'scaleX(-1)' : '';
+
       // Force a reflow so re-adding the class restarts the animation.
       chosen.offsetWidth;
       chosen.classList.add('show');
       setTimeout(() => chosen.classList.remove('show'), 4200);
-      // Underwater bubble sound — generated on the fly via Web Audio so
-      // we ship no audio files. Cheap and respects autoplay policy
-      // (this call always follows a user click on "Run search").
+
+      // Underwater bubble — synthesised on the fly via Web Audio so we
+      // ship no audio files. Always follows a user click, so autoplay
+      // policy doesn't block it.
       playBubbleSound();
     },
 

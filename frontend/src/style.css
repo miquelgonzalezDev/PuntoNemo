@@ -918,18 +918,24 @@ body.mode-anti .result-box h3 {
 
 /* ============================================================
    Fish popup (cosmetic Easter egg during searches)
+   ============================================================
+   Position is set by JS at flash time (random anywhere in the
+   viewport). The keyframe uses CSS custom properties for the
+   entry/exit offset so the same animation can swim in from either
+   side. Defaults (60px / 40px from the right) kick in if JS hasn't
+   set them yet — backward-compatible fallback.
    ============================================================ */
 .fish-popup {
   position: fixed;
-  bottom: 28px;
-  right: 28px;
+  /* Off-screen by default; JS sets left/top before adding .show. */
+  left: -200px;
+  top: -200px;
   width: 132px;
   height: 88px;
   pointer-events: none;
   opacity: 0;
   z-index: 45;
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
-  transform: translate(40px, 12px) scale(0.85);
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
@@ -937,6 +943,8 @@ body.mode-anti .result-box h3 {
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* JS sets transform: scaleX(-1) when the fish enters from the left
+     so it faces its direction of motion. */
 }
 
 /* When .show is added, fade in + swim, then fade out, all in 4.2s. */
@@ -945,27 +953,29 @@ body.mode-anti .result-box h3 {
 }
 
 @keyframes fish-flash {
-  0%   { opacity: 0;   transform: translate(60px, 12px) scale(0.85) rotate(-4deg); }
-  12%  { opacity: 1;   transform: translate(0,   0)     scale(1)    rotate(0deg);  }
-  35%  { opacity: 1;   transform: translate(-10px, -6px) scale(1.02) rotate(-3deg); }
-  60%  { opacity: 1;   transform: translate(6px,   5px) scale(1)    rotate(2deg);  }
-  82%  { opacity: 0.9; transform: translate(-2px, -2px) scale(1)    rotate(0deg);  }
-  100% { opacity: 0;   transform: translate(40px, 12px) scale(0.85) rotate(2deg);  }
+  0%   { opacity: 0;
+         transform: translate(var(--fish-enter-x, 60px), 12px) scale(0.85) rotate(-4deg); }
+  12%  { opacity: 1;
+         transform: translate(0, 0) scale(1) rotate(0deg); }
+  35%  { opacity: 1;
+         transform: translate(-10px, -6px) scale(1.02) rotate(-3deg); }
+  60%  { opacity: 1;
+         transform: translate(6px, 5px) scale(1) rotate(2deg); }
+  82%  { opacity: 0.9;
+         transform: translate(-2px, -2px) scale(1) rotate(0deg); }
+  100% { opacity: 0;
+         transform: translate(var(--fish-exit-x, 40px), 12px) scale(0.85) rotate(2deg); }
 }
 
-/* On mobile the panel covers the bottom — move the fish up so it
-   doesn't sit behind the panel when collapsed. */
+/* Smaller fish on mobile so the random position doesn't dominate
+   small screens. JS already constrains the random (x, y) to keep the
+   sprite fully inside the viewport, taking the smaller size into
+   account via offsetWidth/Height. */
 @media (max-width: 1024px) {
-  .fish-popup {
-    bottom: auto;
-    top: 16px;
-    right: 16px;
-    width: 96px;
-    height: 64px;
-  }
+  .fish-popup { width: 96px; height: 64px; }
 }
 
-/* Respect "prefers-reduced-motion" — skip the animation, just fade. */
+/* Respect "prefers-reduced-motion" — skip the swim, just fade. */
 @media (prefers-reduced-motion: reduce) {
   .fish-popup.show {
     animation: fish-flash-reduced 4s linear forwards;
