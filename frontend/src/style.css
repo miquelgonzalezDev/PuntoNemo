@@ -444,13 +444,18 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  z-index: 20;
+  /* Sit ABOVE the header (z-index 30) so that, on the rare short screen
+     where the expanded panel still reaches the title, the interactive
+     panel wins the stacking order instead of the title text covering it. */
+  z-index: 31;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   /* Cap height so the panel never grows beyond the viewport when the
-     custom/exoplanet forms expand. Internal scroll keeps every control
-     reachable — primary CTAs no longer disappear under the fold. */
-  max-height: calc(100vh - 48px);
+     custom/exoplanet forms expand. We reserve ~200px at the top for the
+     hero title so the panel stops growing BEFORE it reaches the header —
+     on short laptop screens the title no longer overlaps the controls.
+     Internal scroll keeps every control reachable. */
+  max-height: calc(100vh - 200px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1276,6 +1281,31 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
   }
   .hud-panel::-webkit-scrollbar { width: 4px; }
   .hud-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+  /* ---- Mobile dropdown legibility ----------------------------------
+     Native mobile pickers (iOS Safari above all) ignore the custom dark
+     <option> background and render every option on their OWN light surface.
+     Our desktop tier colours — dim near-white proxy bodies (--fg-mute) and
+     even dimmer disabled separators (--fg-dim) — then vanish against white,
+     so Mars/Moon/Venus/Mercury/Pluto looked "missing."
+     Reset every option to the system Canvas/CanvasText pair, which adapts to
+     whatever surface the OS picker uses (light or dark), so all 13 planets
+     stay readable. Real bodies keep bold weight for the tier cue. */
+  #planet-select option,
+  #planet-select option.option-real,
+  #planet-select option.option-proxy,
+  body.mode-nemo #planet-select option.option-real,
+  body.mode-anti #planet-select option.option-real {
+    color: CanvasText;
+    background-color: Canvas;
+    font-weight: 400;
+  }
+  #planet-select option.option-real { font-weight: 600; }
+  #planet-select option:disabled {
+    color: GrayText;
+    background-color: Canvas;
+    font-style: italic;
+  }
 
   /* Collapse / expand toggle visible only on mobile */
   .panel-toggle { display: inline-flex; align-items: center; }
