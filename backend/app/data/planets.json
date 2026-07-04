@@ -27,6 +27,19 @@
       "hasLiquid": true
     },
     {
+      "id": "enceladus",
+      "name": "Enceladus",
+      "displayName": "Enceladus (Saturn moon)",
+      "radiusKm": 252.1,
+      "texture": "/textures/enceladus.jpg",
+      "mask": "/textures/enceladus_mask.png",
+      "rotationPeriodH": 32.9,
+      "axialTiltDeg": 0.02,
+      "description": "Saturn's ice moon vents its global subsurface ocean through the four south-polar 'tiger stripes' (Damascus, Baghdad, Cairo, Alexandria sulci). Synthetic map with the real stripe geometry — the active fissures act as the 'ocean' for the algorithm.",
+      "category": "moon-with-liquid",
+      "hasLiquid": true
+    },
+    {
       "id": "titan",
       "name": "Titan",
       "displayName": "Titan (Saturn moon)",

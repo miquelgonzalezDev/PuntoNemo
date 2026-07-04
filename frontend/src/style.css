@@ -23,10 +23,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
    sets display:flex which otherwise beats the user-agent's [hidden] rule. */
 [hidden], .hidden-field { display: none !important; }
 
+/* Visually hidden but still exposed to screen readers (aria-live region). */
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 body {
   background: var(--bg-deep);
   color: var(--fg);
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   font-feature-settings: 'cv11', 'ss01';
@@ -50,7 +61,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: 'JetBrains Mono', 'Inter', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', 'Inter Variable', 'Inter', monospace;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.14em;
@@ -77,7 +88,7 @@ body {
   background: transparent;
   border: 0;
   color: var(--accent);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -133,7 +144,7 @@ body {
 }
 
 .modal-tag {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.2em;
@@ -161,7 +172,7 @@ body {
 }
 
 .modal-body h2 {
-  font-family: 'Fraunces', serif;
+  font-family: 'Fraunces Variable', 'Fraunces', serif;
   font-variation-settings: 'opsz' 60;
   font-size: 32px;
   font-weight: 500;
@@ -172,7 +183,7 @@ body {
 }
 
 .modal-body h3 {
-  font-family: 'Fraunces', serif;
+  font-family: 'Fraunces Variable', 'Fraunces', serif;
   font-size: 18px;
   font-weight: 600;
   color: var(--fg);
@@ -184,7 +195,7 @@ body {
 .modal-body li { margin-bottom: 6px; }
 
 .modal-body code {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 12px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
@@ -194,7 +205,7 @@ body {
 }
 
 .modal-body kbd {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-strong);
@@ -245,7 +256,7 @@ body {
   vertical-align: top;
 }
 .modal-table th {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -278,7 +289,7 @@ body {
 }
 
 .hud-header h1 {
-  font-family: 'Fraunces', 'Inter', serif;
+  font-family: 'Fraunces Variable', 'Fraunces', 'Inter Variable', 'Inter', serif;
   font-variation-settings: 'opsz' 144;
   font-size: clamp(46px, 7.2vw, 96px);
   font-weight: 500;
@@ -290,7 +301,7 @@ body {
 }
 
 .hud-header .subtitle {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.24em;
@@ -300,7 +311,7 @@ body {
 }
 
 .hud-header .planet-subtitle {
-  font-family: 'Fraunces', serif;
+  font-family: 'Fraunces Variable', 'Fraunces', serif;
   font-style: italic;
   font-size: 13px;
   color: var(--accent);
@@ -311,7 +322,7 @@ body {
    under the body selector. On mobile this is auto-hidden when the panel
    collapses, so the long text never crowds the screen. */
 .planet-description-panel {
-  font-family: 'Fraunces', serif;
+  font-family: 'Fraunces Variable', 'Fraunces', serif;
   font-style: italic;
   font-size: 12.5px;
   line-height: 1.55;
@@ -359,7 +370,7 @@ body {
 }
 
 .hud-disclaimer .dz-tag {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -421,7 +432,7 @@ body {
 }
 
 .metric-value {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 22px;
   font-weight: 500;
   color: var(--fg);
@@ -470,10 +481,11 @@ body {
 }
 .hud-panel::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 
-/* Primary CTAs (Run search, Build planet) stick to the bottom of the
+/* Primary CTAs (Run search row, Build planet) stick to the bottom of the
    scrolling panel so they're ALWAYS visible no matter how tall the form
    above gets. The semi-opaque background covers content scrolling under. */
-.hud-panel .primary-btn {
+.hud-panel .run-row,
+.hud-panel #custom-load-btn {
   position: sticky;
   bottom: 0;
   /* Lift visually with a faint top border + a solid base, so the button
@@ -481,6 +493,35 @@ body {
   margin-top: 4px;
   z-index: 2;
   box-shadow: 0 -10px 14px -8px rgba(5, 5, 7, 0.65);
+}
+
+/* Run search + Stop live side by side; Run takes all the free width. */
+.run-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.run-row .primary-btn { flex: 1; }
+
+.cancel-btn {
+  /* Solid base: the row is sticky, content must not show through. */
+  background: var(--bg-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--fg-soft);
+  border-radius: 3px;
+  padding: 0 16px;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.cancel-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 93, 63, 0.08);
 }
 .hud-panel .primary-btn-secondary {
   /* The "Build planet" variant is transparent by default — give it an
@@ -521,7 +562,7 @@ body {
 }
 
 .panel-title {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.22em;
@@ -535,7 +576,7 @@ body {
 }
 
 .field > span {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.18em;
@@ -568,7 +609,7 @@ body {
   border: 0;
   color: var(--fg-soft);
   padding: 8px 6px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -621,7 +662,7 @@ body {
 }
 
 .slider-label {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 9.5px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -718,7 +759,7 @@ input[type="range"]:focus::-webkit-slider-thumb {
 }
 
 .sub-field > span {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.16em;
@@ -731,7 +772,7 @@ input[type="range"]:focus::-webkit-slider-thumb {
   width: 100%;
   padding: 7px 9px;
   font-size: 12.5px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -751,7 +792,7 @@ input[type="range"]:focus::-webkit-slider-thumb {
 }
 
 .sub-field-file > span {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.16em;
@@ -780,7 +821,7 @@ input[type="range"]:focus::-webkit-slider-thumb {
 }
 
 .upload-spec-title {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 9.5px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -806,7 +847,7 @@ input[type="range"]:focus::-webkit-slider-thumb {
 
 .upload-spec-hint strong { color: var(--accent); font-style: normal; }
 .upload-spec-hint code {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   background: rgba(255, 255, 255, 0.04);
   padding: 0 4px;
@@ -844,7 +885,7 @@ input[type="range"]:focus::-webkit-slider-thumb {
 }
 .exo-warn-tag {
   display: block;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 9.5px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -1017,7 +1058,7 @@ body.mode-anti .result-box h3 {
   border-radius: 3px;
   color: var(--fg-soft);
   text-decoration: none;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.06em;
@@ -1050,7 +1091,7 @@ input[type="file"]::file-selector-button {
   border-radius: 2px;
   color: #fff;
   padding: 6px 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -1070,7 +1111,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
   border: 0;
   border-radius: 3px;
   padding: 14px 18px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -1098,7 +1139,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
 /* Progress */
 .progress-wrap p {
   margin-top: 8px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--fg-soft);
@@ -1128,7 +1169,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
 }
 
 .result-box h3 {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -1152,14 +1193,98 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
 }
 
 .result-box p strong {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   color: var(--fg);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+/* Result actions: copy coordinates / open map */
+.result-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.result-action-btn {
+  flex: 1;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--fg-soft);
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.result-action-btn:hover,
+.result-action-btn:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 93, 63, 0.08);
+  outline: none;
+}
+
+/* Runner-up poles (silver secondary results) */
+.runnerup-title {
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #9fb8cc;
+  font-weight: 600;
+  margin: 10px 0 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.runnerup-list p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.runnerup-list p span {
+  color: #9fb8cc;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.runnerup-list p strong {
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  color: var(--fg-soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+
+/* Non-blocking upload warning (wrong aspect ratio etc.) */
+.upload-warning {
+  padding: 8px 11px;
+  background: rgba(255, 93, 63, 0.08);
+  border-left: 2px solid var(--accent);
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fg);
+  margin-top: 8px;
+}
+
 .footer-hint {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   color: var(--fg-mute);
   letter-spacing: 0.08em;
@@ -1180,28 +1305,42 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
 }
 
 .exo-results li {
-  padding: 9px 12px;
-  cursor: pointer;
   border-bottom: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
   font-size: 12px;
-  transition: background 0.12s, color 0.12s;
 }
 
 .exo-results li:last-child { border-bottom: 0; }
-.exo-results li:hover {
+
+/* Each result is a real <button> so keyboard users can Tab + Enter. */
+.exo-results .exo-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 12px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.exo-results .exo-item:hover,
+.exo-results .exo-item:focus-visible {
   background: rgba(255, 93, 63, 0.08);
   color: var(--fg);
+  outline: none;
 }
 .exo-results .exo-name {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-weight: 500;
   color: var(--fg);
 }
 .exo-results .exo-meta {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   font-size: 10px;
   color: var(--fg-mute);
   font-variant-numeric: tabular-nums;
@@ -1233,7 +1372,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
   }
   .mini-metric { display: flex; flex-direction: column; gap: 2px; }
   .mini-label {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
     font-size: 9px;
     letter-spacing: 0.18em;
     text-transform: uppercase;
@@ -1241,7 +1380,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
     font-weight: 500;
   }
   .mini-value {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
     font-size: 14px;
     color: var(--fg);
     font-variant-numeric: tabular-nums;
@@ -1319,6 +1458,7 @@ input[type="file"]::file-selector-button:hover { filter: brightness(1.15); }
   .hud-panel.collapsed .field,
   .hud-panel.collapsed .planet-description-panel,
   .hud-panel.collapsed .primary-btn,
+  .hud-panel.collapsed .run-row,
   .hud-panel.collapsed .progress-wrap,
   .hud-panel.collapsed #result-box,
   .hud-panel.collapsed #mode-field,

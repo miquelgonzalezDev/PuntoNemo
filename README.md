@@ -1,10 +1,10 @@
 # Finding Nemo — Planetary Pole of Inaccessibility
 
 Interactive 3D web app that calculates and visualises the **Nemo Point** —
-the spot on a planet's surface farthest from any boundary — for **13
+the spot on a planet's surface farthest from any boundary — for **14
 worlds**: Earth (in 6 geological epochs!), Mars, the Moon, Venus,
-Mercury, Pluto, Europa, Titan, plus any custom map you upload or any
-exoplanet from NASA's archive.
+Mercury, Pluto, Europa, Enceladus, Titan, plus any custom map you upload
+or any exoplanet from NASA's archive.
 
 **Live:** <https://findingnemo.vercel.app>
 **Repo:** <https://github.com/Miquel44/PuntoNemo>
@@ -23,19 +23,20 @@ CORS).
 |---|---|:-:|---|
 | 1 | 🌍 Earth | 💧 | Oceans (vector data, Natural Earth 10m) |
 | 2 | 🛰️ Europa (Jupiter moon) | 💧 | Dark lineae over subsurface ocean |
-| 3 | 🛰️ Titan (Saturn moon) | 💧 | Real methane lakes (Kraken, Ligeia, Punga…) |
-| 4 | 🌍 Earth — Pleistocene (21 ka) | 💧 | Last Glacial Maximum |
-| 5 | 🌍 Earth — Cretaceous (120 Ma) | 💧 | Dinosaur-era seas |
-| 6 | 🌍 Earth — Pangea (250 Ma) | 💧 | Panthalassa global ocean |
-| 7 | 🌍 Earth — Devonian (370 Ma) | 💧 | Early forest era |
-| 8 | 🌍 Earth — Cambrian (510 Ma) | 💧 | Cambrian explosion era |
-| 9 | 🔴 Mars | proxy | Low elevation plains (NASA MOLA) |
-| 10 | 🌑 Moon | proxy | Lunar maria (basaltic plains) |
-| 11 | 🟠 Venus | proxy | Low albedo lowlands |
-| 12 | ⚫ Mercury | proxy | Smooth impact basins |
-| 13 | ❄️ Pluto | proxy | Sputnik Planitia & icy basins¹ |
+| 3 | 🛰️ Enceladus (Saturn moon) | 💧 | South-polar tiger stripes venting the subsurface ocean² |
+| 4 | 🛰️ Titan (Saturn moon) | 💧 | Real methane lakes (Kraken, Ligeia, Punga…) |
+| 5 | 🌍 Earth — Pleistocene (21 ka) | 💧 | Last Glacial Maximum |
+| 6 | 🌍 Earth — Cretaceous (120 Ma) | 💧 | Dinosaur-era seas |
+| 7 | 🌍 Earth — Pangea (250 Ma) | 💧 | Panthalassa global ocean |
+| 8 | 🌍 Earth — Devonian (370 Ma) | 💧 | Early forest era |
+| 9 | 🌍 Earth — Cambrian (510 Ma) | 💧 | Cambrian explosion era |
+| 10 | 🔴 Mars | proxy | Low elevation plains (NASA MOLA) |
+| 11 | 🌑 Moon | proxy | Lunar maria (basaltic plains) |
+| 12 | 🟠 Venus | proxy | Low albedo lowlands |
+| 13 | ⚫ Mercury | proxy | Smooth impact basins |
+| 14 | ❄️ Pluto | proxy | Sputnik Planitia & icy basins¹ |
 
-The catalogue is split in two tiers. Bodies with real liquid (rows 1-8)
+The catalogue is split in two tiers. Bodies with real liquid (rows 1-9)
 produce **geologically meaningful** Nemo points — the algorithm finds
 the genuine remotest ocean point. The other rows use a proxy boundary
 (elevation, albedo) so the result is still a well-defined pole of
@@ -46,6 +47,13 @@ the tier-1 bodies in colour so the distinction is visible at a glance.
 resolution. The encounter side is 100 % real NASA data; the south polar
 region (~19 % of the cylindrical map) is procedurally extended from
 Pluto's tonal palette to avoid an obvious flat patch.
+
+² The Enceladus map is synthetic (like Titan's): the four tiger stripes
+(Damascus, Baghdad, Cairo, Alexandria sulci) are placed with their real
+geometry — subparallel, ~130 km long, ~35 km apart, near the south
+pole — but the texture is procedural, not a Cassini mosaic. Fun fact:
+its Anti-Nemo (the point farthest from any active fissure) is near the
+north pole at ~700 km.
 
 Plus **custom planet upload** (builder form: name, radius, rotation,
 B/W mask **or** colour texture — if you only provide the texture, a mask
@@ -91,6 +99,26 @@ texture and the mask — implemented as a shader uniform injected into
 `MeshStandardMaterial` via `onBeforeCompile`, so the lighting model is
 preserved across the transition.
 
+### Beyond the main result
+
+- **Nearest-coast arc** — the worker records *which* boundary pixel is
+  closest to the winner and the scene draws the great-circle arc to it:
+  visual proof that the empty circle really touches the coast.
+- **Runner-up poles** — after the main result, the search re-runs with
+  the winner's circle suppressed (non-maximum suppression) to find the
+  2nd and 3rd most remote points. On Earth those are the remotest spots
+  of the other ocean basins. They appear as small silver markers a
+  couple of seconds after the main beacon.
+- **Shareable URLs** — the address bar always encodes what you see
+  (`?body=mars&mode=anti-nemo&run=1`); share links auto-run the same
+  search for the recipient. Works for exoplanets too (`?body=exo:...`).
+- **Copy coords / Open map** — on modern Earth the result box links
+  straight to OpenStreetMap at the computed point.
+- **Stop button** — running searches can be cancelled cleanly.
+- **Offline (PWA)** — a service worker caches the app shell and every
+  texture you've viewed; after the first visit everything except the
+  live exoplanet search works with no connection.
+
 Full explanation + diagrams inside the app — click the **How it works ↗**
 button in the corner.
 
@@ -99,6 +127,8 @@ button in the corner.
 - No account, no cookies, no analytics, no tracking.
 - Uploaded masks/textures are processed in your browser — never sent to
   any server. Reload the page and they're gone.
+- Fonts are **self-hosted** (bundled by Vite) — no Google Fonts request,
+  no third party sees your visit.
 - The only outbound network call is the optional exoplanet search to
   NASA's public Exoplanet Archive (via a zero-logging proxy needed only
   for CORS).
@@ -124,6 +154,8 @@ PuntoNemo/
 │   ├── public/
 │   │   ├── _headers      ←   Cloudflare security headers
 │   │   ├── _redirects    ←   Cloudflare SPA fallback
+│   │   ├── manifest.webmanifest + sw.js + icons/  ← PWA / offline
+│   │   ├── og.png        ←   social preview (scripts/build_brand_assets.py)
 │   │   ├── data/
 │   │   │   └── planets.json
 │   │   └── textures/     ←   ~70 MB of planet maps + masks
@@ -213,6 +245,12 @@ python scripts/build_mars_mask.py
 python scripts/build_titan_mask.py
 python scripts/build_titan_texture.py
 
+# Enceladus: synthetic texture + mask with the real tiger-stripe geometry
+python scripts/build_enceladus.py
+
+# Social preview image (og.png) + PWA icons
+python scripts/build_brand_assets.py
+
 # 5 Earth epochs (downloads PALEOMAP Mollweide → reprojects)
 python scripts/build_epoch_maps.py
 
@@ -247,13 +285,13 @@ regression test if you ever touch the worker or rebuild the Earth mask.
 
 Open-source under the MIT licence — PRs welcome. Ideas worth tackling:
 
-- More moons with real liquid (Enceladus, Ganymede, …)
+- More moons with real liquid (Ganymede, Callisto, …)
 - Better visual far-side reconstruction for Pluto (the current
   procedural fill is honest but not pretty)
 - Charon, Triton, Io and other airless rocky moons
-- A "drop a sphere render" detector that warns the user before
-  auto-generating a mask from an obviously non-equirectangular image
 - Better procedural exoplanet variety (ring systems, clouds, etc.)
+- Faster scans: extract only *coastline* pixels as the boundary set
+  (identical result, ~8× less work) and/or a multi-worker "instant" mode
 
 ## The MATLAB origin
 

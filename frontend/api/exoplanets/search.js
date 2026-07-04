@@ -97,7 +97,12 @@ export default async function handler(request) {
     return json(
       { query: safeReflect, count: results.length, results },
       200,
-      { 'cache-control': 'public, max-age=60' },
+      // max-age → browser cache; s-maxage → Vercel's edge cache (without
+      // it, Vercel does NOT cache function responses at all).
+      {
+        'cache-control':
+          'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+      },
     );
   } catch (err) {
     clearTimeout(timer);

@@ -10,6 +10,9 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.2.9",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.8",
     "three": "^0.169.0"
   },
   "devDependencies": {

@@ -3,9 +3,19 @@
 
 const $ = (id) => document.getElementById(id);
 
+// localStorage can THROW on access in some contexts (Safari private mode
+// historically, Chrome with "block all cookies", sandboxed iframes). The
+// disclaimer persistence is a nicety — never let it take the app down.
+const storage = {
+  get(k)    { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* best effort */ } },
+  remove(k) { try { localStorage.removeItem(k); } catch { /* best effort */ } },
+};
+
 export function setupUI({
   onPlanetChange,
   onCalculate,
+  onCancel,
   onCustomMask,
   onExoSearch,
   onExoPick,
@@ -14,6 +24,7 @@ export function setupUI({
 }) {
   const select        = $('planet-select');
   const calcBtn       = $('calc-btn');
+  const cancelBtn     = $('cancel-btn');
   const customField   = $('custom-upload-field');
   const customInput   = $('custom-mask');
   const customTexture = $('custom-texture');
@@ -58,19 +69,31 @@ export function setupUI({
   const DISMISS_KEY = 'nemo:disclaimer-v3:hidden';
   // Also clean up older keys to avoid littering localStorage forever
   for (const k of ['nemo:disclaimer:hidden', 'nemo:disclaimer-v2:hidden']) {
-    localStorage.removeItem(k);
+    storage.remove(k);
   }
-  if (localStorage.getItem(DISMISS_KEY) === '1') {
+  if (storage.get(DISMISS_KEY) === '1') {
     disclaimer?.classList.add('hidden');
   }
   dismissBtn?.addEventListener('click', () => {
     disclaimer?.classList.add('hidden');
-    localStorage.setItem(DISMISS_KEY, '1');
+    storage.set(DISMISS_KEY, '1');
   });
 
-  // -- About modal --
-  const showAbout = () => { if (aboutModal) aboutModal.hidden = false; };
-  const hideAbout = () => { if (aboutModal) aboutModal.hidden = true; };
+  // -- About modal (focus is trapped inside while open; restored on close) --
+  let lastFocusedBeforeModal = null;
+  const showAbout = () => {
+    if (!aboutModal) return;
+    lastFocusedBeforeModal = document.activeElement;
+    aboutModal.hidden = false;
+    aboutClose?.focus();
+  };
+  const hideAbout = () => {
+    if (!aboutModal) return;
+    aboutModal.hidden = true;
+    // Return focus to wherever the user was (usually the opener button).
+    if (lastFocusedBeforeModal?.focus) lastFocusedBeforeModal.focus();
+    lastFocusedBeforeModal = null;
+  };
   aboutOpen?.addEventListener('click', showAbout);
   aboutClose?.addEventListener('click', hideAbout);
   aboutModal?.addEventListener('click', (e) => {
@@ -78,7 +101,23 @@ export function setupUI({
     if (e.target === aboutModal) hideAbout();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && aboutModal && !aboutModal.hidden) hideAbout();
+    if (!aboutModal || aboutModal.hidden) return;
+    if (e.key === 'Escape') { hideAbout(); return; }
+    // Focus trap: Tab cycles within the modal instead of escaping to the
+    // page underneath (which is visually inert but still focusable).
+    if (e.key === 'Tab') {
+      const focusables = aboutModal.querySelectorAll(
+        'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last  = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+    }
   });
 
   // -- Mission Control collapse toggle (mobile UX) --
@@ -144,6 +183,28 @@ export function setupUI({
     applyMode('anti-nemo');
   });
 
+  // -- Result actions: copy coordinates + open map --
+  const resultCopyBtn = $('result-copy');
+  const resultMapLink = $('result-map');
+  let currentResult = null;
+  let copyResetTimer = null;
+  resultCopyBtn?.addEventListener('click', async () => {
+    if (!currentResult) return;
+    const txt =
+      `${formatLat(currentResult.lat)}, ${formatLon(currentResult.lon)} ` +
+      `(${currentResult.lat.toFixed(4)}, ${currentResult.lon.toFixed(4)})`;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(txt);
+      ok = true;
+    } catch { /* clipboard blocked (permissions / http) */ }
+    resultCopyBtn.textContent = ok ? 'Copied ✓' : 'Copy failed';
+    clearTimeout(copyResetTimer);
+    copyResetTimer = setTimeout(() => {
+      resultCopyBtn.textContent = 'Copy coords';
+    }, 1600);
+  });
+
   // --- Custom planet builder ---
   // Enable the "Build planet" button when EITHER a mask OR a texture is
   // selected. main.js auto-generates a mask from the texture when no
@@ -175,17 +236,25 @@ export function setupUI({
   calcBtn.addEventListener('click', () => {
     if (onCalculate) onCalculate();
   });
+  cancelBtn?.addEventListener('click', () => {
+    if (onCancel) onCancel();
+  });
 
   // -- Exoplanet search with debounce --
+  // `exoSeq` guards against out-of-order responses: a slow request that
+  // resolves AFTER a newer one must not overwrite the newer results.
   let exoTimer = null;
+  let exoSeq = 0;
   exoInput.addEventListener('input', () => {
     clearTimeout(exoTimer);
     const q = exoInput.value.trim();
-    if (q.length < 2) { clearChildren(exoResultsEl); return; }
+    if (q.length < 2) { exoSeq++; clearChildren(exoResultsEl); return; }
     exoTimer = setTimeout(async () => {
+      const seq = ++exoSeq;
       try {
         replaceWithStatusMessage(exoResultsEl, 'Searching…');
         const data = await onExoSearch(q);
+        if (seq !== exoSeq) return;   // a newer search superseded this one
         renderExoResults(exoResultsEl, data.results, (p) => {
           onExoPick && onExoPick(p);
           // Close the results list and clear input after a successful pick
@@ -193,6 +262,7 @@ export function setupUI({
           exoInput.value = '';
         });
       } catch (e) {
+        if (seq !== exoSeq) return;
         // XSS-safe: never interpolate e.message into innerHTML
         replaceWithStatusMessage(exoResultsEl, `Error: ${e.message}`);
       }
@@ -290,6 +360,7 @@ export function setupUI({
 
     setCalculating: (on) => {
       calcBtn.disabled = on;
+      if (cancelBtn) cancelBtn.hidden = !on;
       const labelEl = calcBtn.querySelector('.btn-label');
       const numEl   = calcBtn.querySelector('.btn-num');
       if (labelEl) labelEl.textContent = on ? 'Computing…' : 'Run search';
@@ -337,7 +408,7 @@ export function setupUI({
      * Anti-Nemo) somewhere on the screen during a search.
      *
      * Behaviour:
-     *   - Fires ~22 % of searches (Easter egg — not every search).
+     *   - Fires ~35 % of searches (Easter egg — not every search).
      *   - Picks a random variant for the species (2 variants each).
      *   - Random position anywhere in the viewport (padded so the fish
      *     never gets clipped).
@@ -403,13 +474,67 @@ export function setupUI({
       playBubbleSound();
     },
 
-    showResult: (result) => {
+    showResult: (result, { mapUrl = null } = {}) => {
       const box = $('result-box');
+      currentResult = result;
+      // A new result (or a reset) always clears the previous runner-ups.
+      const ruBox = $('runnerup-box');
+      if (ruBox) { ruBox.hidden = true; clearChildren($('runnerup-list')); }
       if (!result) { box.hidden = true; return; }
       box.hidden = false;
       $('result-lat').textContent = formatLat(result.lat);
       $('result-lon').textContent = formatLon(result.lon);
       $('result-d').textContent   = result.d.toFixed(0) + ' km';
+      if (resultMapLink) {
+        resultMapLink.hidden = !mapUrl;
+        if (mapUrl) resultMapLink.href = mapUrl;
+      }
+    },
+
+    /** Secondary poles (arrive shortly after the main result). */
+    showRunnerUps: (list) => {
+      const ruBox  = $('runnerup-box');
+      const ruList = $('runnerup-list');
+      if (!ruBox || !ruList) return;
+      clearChildren(ruList);
+      if (!list || !list.length) { ruBox.hidden = true; return; }
+      list.forEach((ru, i) => {
+        const p = document.createElement('p');
+        const rank = document.createElement('span');
+        rank.textContent = `#${i + 2}`;
+        const val = document.createElement('strong');
+        val.textContent =
+          `${formatLat(ru.lat)}, ${formatLon(ru.lon)} · ${ru.d.toFixed(0)} km`;
+        p.appendChild(rank);
+        p.appendChild(val);
+        ruList.appendChild(p);
+      });
+      ruBox.hidden = false;
+    },
+
+    /** Non-blocking warning under the custom upload form. */
+    setUploadWarning: (txt) => {
+      const el = $('upload-warning');
+      if (!el) return;
+      if (txt) {
+        el.textContent = '⚠ ' + txt;
+        el.hidden = false;
+      } else {
+        el.textContent = '';
+        el.hidden = true;
+      }
+    },
+
+    /**
+     * Screen-reader announcement (visually hidden aria-live region).
+     * Only key transitions are announced — start / done / stopped — so
+     * assistive tech isn't flooded by per-frame progress updates.
+     */
+    announce: (txt) => {
+      const el = $('sr-status');
+      if (!el) return;
+      el.textContent = '';        // clear first so repeats re-announce
+      el.textContent = String(txt);
     },
   };
 }
@@ -485,6 +610,9 @@ function renderExoResults(ul, results, onClick) {
   // a third-party API (NASA TAP). They're unlikely to contain HTML but
   // we treat them as untrusted to defend against an upstream compromise
   // and to stay XSS-safe by construction.
+  //
+  // Each result is a real <button> (not a clickable <li>) so keyboard
+  // users can Tab through the list and pick with Enter/Space.
   clearChildren(ul);
   if (!results || results.length === 0) {
     replaceWithStatusMessage(ul, 'No results');
@@ -492,6 +620,10 @@ function renderExoResults(ul, results, onClick) {
   }
   for (const r of results) {
     const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'exo-item';
+
     const nameSpan = document.createElement('span');
     nameSpan.className = 'exo-name';
     nameSpan.textContent = String(r.name ?? '—');
@@ -505,9 +637,10 @@ function renderExoResults(ul, results, onClick) {
     ].filter(Boolean).join(' · ');
     metaSpan.textContent = meta;
 
-    li.appendChild(nameSpan);
-    li.appendChild(metaSpan);
-    li.addEventListener('click', () => onClick(r));
+    btn.appendChild(nameSpan);
+    btn.appendChild(metaSpan);
+    btn.addEventListener('click', () => onClick(r));
+    li.appendChild(btn);
     ul.appendChild(li);
   }
 }
@@ -535,11 +668,13 @@ function formatLon(lon) {
 }
 function phaseLabel(phase, pct) {
   switch (phase) {
-    case 'extract': return 'Extracting boundary…';
-    case 'scan':    return `Scanning (${(pct * 100).toFixed(1)}%)`;
-    case 'refine':  return 'Sub-pixel refine…';
-    case 'done':    return 'Done.';
-    case 'idle':    return 'Ready.';
-    default:        return phase || 'Working…';
+    case 'extract':   return 'Extracting boundary…';
+    case 'scan':      return `Scanning (${(pct * 100).toFixed(1)}%)`;
+    case 'refine':    return 'Sub-pixel refine…';
+    case 'runnerups': return 'Scanning runner-up basins…';
+    case 'done':      return 'Done.';
+    case 'stopped':   return 'Stopped.';
+    case 'idle':      return 'Ready.';
+    default:          return phase || 'Working…';
   }
 }

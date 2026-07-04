@@ -25,6 +25,18 @@ export function createScene(canvas) {
   );
   camera.position.set(0, 0.5, CAMERA_DIST_IDLE);
 
+  // ---- Reduced motion (accesibilidad) ----
+  // Si el usuario pide menos movimiento, apagamos la rotación automática
+  // de cámara y las animaciones no esenciales (anillos que se expanden,
+  // pulsos). El seguimiento del "best" se mantiene: comunica el resultado.
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reducedMotion = reducedMotionQuery.matches;
+  let autoRotateWanted = true;      // intención lógica, filtrada por reducedMotion
+
+  function applyAutoRotate() {
+    controls.autoRotate = autoRotateWanted && !reducedMotion;
+  }
+
   // ---- OrbitControls (clic + arrastrar para rotar libremente) ----
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -33,8 +45,13 @@ export function createScene(canvas) {
   controls.minDistance   = 1.3;
   controls.maxDistance   = 12;
   controls.enablePan     = false;
-  controls.autoRotate    = true;
   controls.autoRotateSpeed = 0.35;
+  applyAutoRotate();
+
+  reducedMotionQuery.addEventListener?.('change', (e) => {
+    reducedMotion = e.matches;
+    applyAutoRotate();
+  });
 
   // ---- Iluminación ----
   // Queremos que la cara del planeta que mira al usuario esté siempre bien
@@ -97,6 +114,12 @@ export function createScene(canvas) {
   // ---- Círculo del área vacía ----
   let emptyCircleLine = null;
 
+  // ---- Arco al punto de frontera más cercano (la "prueba visual") ----
+  let coastArc = null;        // { line, dot } — disposed juntos
+
+  // ---- Marcadores de runner-ups (polos secundarios) ----
+  const runnerUpGroups = [];  // [{ group, circle }] — disposed en reset
+
   // ---- Estado de la cámara seguir-mejor ----
   let followLatLon = null;          // {lat, lon} o null
   let userIsDragging = false;
@@ -133,10 +156,15 @@ export function createScene(canvas) {
       planetGroup.rotation.y += delta * 0.04;
     }
 
-    // Animar best ring (pulso)
+    // Animar best ring (pulso) — estático bajo reduced motion
     if (bestRing.visible) {
-      bestRing.scale.setScalar(1 + 0.18 * Math.sin(t * 4));
-      bestRingMat.opacity = 0.7 + 0.25 * Math.sin(t * 3);
+      if (reducedMotion) {
+        bestRing.scale.setScalar(1);
+        bestRingMat.opacity = 0.85;
+      } else {
+        bestRing.scale.setScalar(1 + 0.18 * Math.sin(t * 4));
+        bestRingMat.opacity = 0.7 + 0.25 * Math.sin(t * 3);
+      }
     }
 
     // Animar rings expansivos
@@ -156,12 +184,17 @@ export function createScene(canvas) {
       r.material.opacity = 0.9 * (1 - k) * (1 - k);
     }
 
-    // Pulso del marcador final
+    // Pulso del marcador final — estático bajo reduced motion
     if (finalMarker.group.visible) {
-      const pulse = 1 + 0.22 * Math.sin(t * 3.5);
-      finalMarker.glow.scale.setScalar(pulse);
-      finalMarker.beam.material.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);
-      finalMarker.core.rotation.y = t * 0.5;
+      if (reducedMotion) {
+        finalMarker.glow.scale.setScalar(1);
+        finalMarker.beam.material.opacity = 0.7;
+      } else {
+        const pulse = 1 + 0.22 * Math.sin(t * 3.5);
+        finalMarker.glow.scale.setScalar(pulse);
+        finalMarker.beam.material.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);
+        finalMarker.core.rotation.y = t * 0.5;
+      }
     }
 
     renderer.render(scene, camera);
@@ -207,7 +240,12 @@ export function createScene(canvas) {
       loadTexture(planetData.texture),
       loadTexture(planetData.mask),
     ]);
-    if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+    if (tex) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      // Anisotropic filtering: keeps the surface crisp at glancing angles
+      // (the poles and the limb of the sphere) for a one-liner's cost.
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    }
     // If the mask failed to load (404, custom planet without mask…) we
     // fall back to the visual texture so the shader can keep sampling
     // a valid sampler — the slider just becomes a no-op visually.
@@ -265,7 +303,8 @@ export function createScene(canvas) {
     planetMesh = new THREE.Mesh(geom, mat);
     planetGroup.add(planetMesh);
     // Reset visual state
-    controls.autoRotate = true;
+    autoRotateWanted = true;
+    applyAutoRotate();
     controls.autoRotateSpeed = 0.35;
     followLatLon = null;
     planetGroup.rotation.set(0, 0, 0);
@@ -281,8 +320,16 @@ export function createScene(canvas) {
 
   function beginCalculation() {
     resetMarkers();
-    controls.autoRotate = false;          // dejamos al planet group el control
+    autoRotateWanted = false;             // dejamos al planet group el control
+    applyAutoRotate();
     followLatLon = null;
+  }
+
+  /** Búsqueda cancelada: limpia los marcadores y devuelve la rotación. */
+  function endCalculation() {
+    resetMarkers();
+    autoRotateWanted = true;
+    applyAutoRotate();
   }
 
   /** Spawnea un anillo expansivo en (lat, lon). Color azul para "current",
@@ -300,7 +347,10 @@ export function createScene(canvas) {
     ring.userData.age = 0;
     ring.userData.life = opts.life || 1.1;
     ring.userData.startScale = opts.startScale || 1.0;
-    ring.userData.maxScale = opts.maxScale || 5.0;
+    // Reduced motion: el anillo no se expande, solo aparece y se desvanece.
+    ring.userData.maxScale = reducedMotion
+      ? (opts.startScale || 1.0)
+      : (opts.maxScale || 5.0);
     ring.material.color.setHex(opts.color ?? 0x66aaff);
     ring.material.opacity = 0.9;
     ring.scale.setScalar(ring.userData.startScale);
@@ -347,9 +397,106 @@ export function createScene(canvas) {
     // Círculo del área vacía
     updateEmptyCircle(best, best.d / planetRadiusKm);
 
+    // Arco hasta el punto de frontera más cercano — la prueba visual de
+    // que el círculo de verdad toca la costa en alguna parte.
+    if (best.nearest) updateCoastArc(best, best.nearest);
+
     // Mantener follow al best
     followLatLon = { lat: best.lat, lon: best.lon };
-    controls.autoRotate = false;
+    autoRotateWanted = false;
+    applyAutoRotate();
+  }
+
+  /**
+   * Marcadores para los polos secundarios (runner-ups): esfera pequeña
+   * plateada + círculo vacío tenue. Mucho más discretos que el marcador
+   * principal para no disputarle el protagonismo.
+   */
+  function showRunnerUps(list, planetRadiusKm) {
+    clearRunnerUps();
+    if (!list || !list.length) return;
+    for (const ru of list) {
+      const group = new THREE.Group();
+      const pos = latLonToVec3(ru.lat, ru.lon, PLANET_DISPLAY_RADIUS * 1.004);
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.014, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x9fb8cc }),
+      );
+      core.position.copy(pos);
+      group.add(core);
+
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.03, 16, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0x9fb8cc, transparent: true, opacity: 0.22, depthWrite: false,
+        }),
+      );
+      glow.position.copy(pos);
+      group.add(glow);
+
+      // Círculo vacío del runner-up, fino y tenue
+      const pts = smallCircleOnSphere(
+        latLonToVec3(ru.lat, ru.lon, 1),
+        ru.d / planetRadiusKm,
+        PLANET_DISPLAY_RADIUS * 1.005,
+        96,
+      );
+      const circleGeom = new THREE.BufferGeometry().setFromPoints(pts);
+      const circleMat  = new THREE.LineBasicMaterial({
+        color: 0x9fb8cc, transparent: true, opacity: 0.32,
+      });
+      const circle = new THREE.LineLoop(circleGeom, circleMat);
+      group.add(circle);
+
+      markersGroup.add(group);
+      runnerUpGroups.push(group);
+    }
+  }
+
+  function clearRunnerUps() {
+    for (const group of runnerUpGroups) {
+      markersGroup.remove(group);
+      group.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        obj.material?.dispose?.();
+      });
+    }
+    runnerUpGroups.length = 0;
+  }
+
+  /** Arco de círculo máximo desde el resultado hasta su costa más cercana. */
+  function updateCoastArc(from, to) {
+    clearCoastArc();
+    const a = latLonToVec3(from.lat, from.lon, 1).normalize();
+    const b = latLonToVec3(to.lat, to.lon, 1).normalize();
+    const pts = greatCircleArc(a, b, PLANET_DISPLAY_RADIUS * 1.01, 64);
+    const geom = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat  = new THREE.LineBasicMaterial({
+      color: 0xffcc33, transparent: true, opacity: 0.75,
+    });
+    const line = new THREE.Line(geom, mat);
+    markersGroup.add(line);
+
+    // Puntito dorado en el extremo de la costa
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.012, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffcc33 }),
+    );
+    dot.position.copy(latLonToVec3(to.lat, to.lon, PLANET_DISPLAY_RADIUS * 1.004));
+    markersGroup.add(dot);
+
+    coastArc = { line, dot };
+  }
+
+  function clearCoastArc() {
+    if (!coastArc) return;
+    markersGroup.remove(coastArc.line);
+    coastArc.line.geometry.dispose();
+    coastArc.line.material.dispose();
+    markersGroup.remove(coastArc.dot);
+    coastArc.dot.geometry.dispose();
+    coastArc.dot.material.dispose();
+    coastArc = null;
   }
 
   function updateEmptyCircle(best, angularRadius) {
@@ -386,18 +533,40 @@ export function createScene(canvas) {
       emptyCircleLine.material.dispose();
       emptyCircleLine = null;
     }
+    clearCoastArc();
+    clearRunnerUps();
     followLatLon = null;
   }
 
   return {
     setPlanet,
     beginCalculation,
+    endCalculation,
     updateCurrent,
     updateBest,
     revealFinal,
+    showRunnerUps,
     resetMarkers,
     setMaskMix,
   };
+}
+
+/** Puntos de un arco de círculo máximo entre dos vectores unitarios (slerp). */
+function greatCircleArc(a, b, displayRadius, segments = 64) {
+  const omega = Math.acos(Math.max(-1, Math.min(1, a.dot(b))));
+  const pts = [];
+  if (omega < 1e-6) return [a.clone().multiplyScalar(displayRadius)];
+  const sinO = Math.sin(omega);
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const p = new THREE.Vector3()
+      .addScaledVector(a, Math.sin((1 - t) * omega) / sinO)
+      .addScaledVector(b, Math.sin(t * omega) / sinO)
+      .normalize()
+      .multiplyScalar(displayRadius);
+    pts.push(p);
+  }
+  return pts;
 }
 
 // ============================================================

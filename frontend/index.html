@@ -4,14 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Finding Nemo — Planetary Pole of Inaccessibility</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,700;9..144,900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+
+    <!-- Search & social metadata -->
+    <meta name="description"
+          content="Interactive 3D calculator of the Nemo point — the spot farthest from any coast — on Earth (in 6 geological epochs), Mars, the Moon, Europa, Titan, Pluto, any NASA exoplanet or your own custom world. Runs entirely in your browser." />
+    <link rel="canonical" href="https://findingnemo.vercel.app/" />
+    <meta name="theme-color" content="#050507" />
+    <meta property="og:type"        content="website" />
+    <meta property="og:url"         content="https://findingnemo.vercel.app/" />
+    <meta property="og:site_name"   content="Finding Nemo" />
+    <meta property="og:title"       content="Finding Nemo — Planetary Pole of Inaccessibility" />
+    <meta property="og:description" content="Watch the most remote point of 14 worlds being computed live on a 3D globe. Earth through deep time, icy moons, NASA exoplanets, or upload your own planet." />
+    <meta property="og:image"       content="https://findingnemo.vercel.app/og.png" />
+    <meta property="og:image:width"  content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt"   content="A 3D planet with the Nemo point marked by a glowing teal beacon and its empty circle" />
+    <meta name="twitter:card"        content="summary_large_image" />
+    <meta name="twitter:title"       content="Finding Nemo — Planetary Pole of Inaccessibility" />
+    <meta name="twitter:description" content="Watch the most remote point of 14 worlds being computed live on a 3D globe — entirely in your browser." />
+    <meta name="twitter:image"       content="https://findingnemo.vercel.app/og.png" />
+
+    <!-- Fonts are self-hosted (bundled by Vite) — no third-party requests. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23ff5d3f'/%3E%3C/svg%3E" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body class="mode-nemo">
-    <canvas id="scene"></canvas>
+    <canvas id="scene" aria-label="3D view of the selected planet with the search animation" role="img"></canvas>
+
+    <!-- Screen-reader announcements (start / done / stopped). Visually
+         hidden; only key transitions are pushed here so assistive tech
+         isn't flooded by per-frame progress updates. -->
+    <div id="sr-status" class="visually-hidden" role="status" aria-live="polite"></div>
 
     <!-- Fish popups (cosmetic Easter egg during searches).
          These are stylized illustrations of the real species
@@ -123,7 +147,7 @@
       <span class="tag">Planetary pole of inaccessibility</span>
     </div>
     <div class="frame frame-top-right">
-      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v1.0</span>
+      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v1.1</span>
     </div>
 
     <!-- Hero title -->
@@ -312,6 +336,8 @@
           </small>
         </label>
 
+        <p id="upload-warning" class="upload-warning" role="alert" hidden></p>
+
         <button id="custom-load-btn" class="primary-btn primary-btn-secondary"
                 type="button" disabled>
           <span class="btn-num">↻</span>
@@ -346,10 +372,16 @@
         </div>
       </div>
 
-      <button id="calc-btn" class="primary-btn">
-        <span class="btn-num">→</span>
-        <span class="btn-label">Run search</span>
-      </button>
+      <div class="run-row">
+        <button id="calc-btn" class="primary-btn">
+          <span class="btn-num">→</span>
+          <span class="btn-label">Run search</span>
+        </button>
+        <button id="cancel-btn" class="cancel-btn" type="button" hidden
+                aria-label="Stop the running search">
+          Stop
+        </button>
+      </div>
 
       <div class="progress-wrap">
         <div class="progress-bar"><div id="progress-fill"></div></div>
@@ -361,6 +393,19 @@
         <p><span>Latitude</span><strong id="result-lat">—</strong></p>
         <p><span>Longitude</span><strong id="result-lon">—</strong></p>
         <p><span>Distance to boundary</span><strong id="result-d">—</strong></p>
+        <div class="result-actions">
+          <button id="result-copy" class="result-action-btn" type="button">
+            Copy coords
+          </button>
+          <a id="result-map" class="result-action-btn" hidden
+             target="_blank" rel="noopener noreferrer">
+            Open map ↗
+          </a>
+        </div>
+        <div id="runnerup-box" hidden>
+          <h4 class="runnerup-title">Runner-up poles</h4>
+          <div id="runnerup-list" class="runnerup-list"></div>
+        </div>
       </div>
 
       <p class="footer-hint">
@@ -385,7 +430,7 @@
 
     <!-- "How it works" modal -->
     <div id="about-modal" class="modal-backdrop" hidden>
-      <div class="modal-card" role="dialog" aria-labelledby="about-title">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
         <div class="modal-header">
           <span class="modal-tag">How it works</span>
           <button id="about-close" class="modal-close" aria-label="Close">×</button>
@@ -478,6 +523,14 @@
             <li><strong>Dashed teal circle</strong> on the surface:
               the actual empty circle around the Nemo point — its radius
               equals the distance to the nearest boundary in km.</li>
+            <li><span class="dot dot-gold"></span><strong>Gold arc</strong>:
+              the great-circle path from the result to its <em>nearest
+              boundary point</em> — the visual proof that the empty circle
+              really touches the coast somewhere.</li>
+            <li><strong>Small silver markers</strong> 🆕: runner-up poles —
+              the 2nd and 3rd most remote spots, found by re-running the
+              search with the winner's circle excluded. On Earth these are
+              the remotest points of the <em>other</em> ocean basins.</li>
           </ul>
 
           <h3>The catalogue</h3>
@@ -488,7 +541,8 @@
             <thead><tr><th>Body</th><th>Search region</th><th>Boundary</th></tr></thead>
             <tbody>
               <tr><td><strong>Earth</strong></td><td>Ocean (Natural Earth 10m vector)</td><td>Continents + small islands</td></tr>
-              <tr><td><strong>Europa</strong> 🆕</td><td>Dark lineae (briny cracks above subsurface ocean)</td><td>Ice crust</td></tr>
+              <tr><td><strong>Europa</strong></td><td>Dark lineae (briny cracks above subsurface ocean)</td><td>Ice crust</td></tr>
+              <tr><td><strong>Enceladus</strong> 🆕</td><td>South-polar "tiger stripes" (fissures venting the subsurface ocean)</td><td>Ice shell</td></tr>
               <tr><td><strong>Titan</strong></td><td>Methane lakes (real coordinates: Kraken, Ligeia, Punga…)</td><td>Solid surface</td></tr>
               <tr><td>Mars</td><td>Low-elevation plains (NASA MOLA topography)</td><td>Highlands &amp; polar ice caps</td></tr>
               <tr><td>Moon</td><td>Dark maria (basaltic plains)</td><td>Bright highlands</td></tr>
@@ -582,6 +636,27 @@
               but otherwise made up.</li>
           </ul>
 
+          <h3>Sharing &amp; offline 🆕</h3>
+          <p>
+            The URL always reflects what you're looking at
+            (<code>?body=mars&amp;mode=anti-nemo&amp;run=1</code>) — copy it
+            and the recipient sees the same body, same mode, and the search
+            re-runs automatically. Exoplanets are shareable too; custom
+            uploads aren't (the files never leave your machine).
+          </p>
+          <p>
+            The app also installs a small service worker, so after your
+            first visit everything — including every planet you've viewed —
+            <strong>works fully offline</strong>. Only the live exoplanet
+            search needs a connection.
+          </p>
+          <p>
+            On modern Earth, the result box offers <strong>Copy
+            coords</strong> and <strong>Open map ↗</strong> (OpenStreetMap)
+            buttons. The map link is hidden for other bodies and past epochs
+            — their coordinates don't correspond to today's geography.
+          </p>
+
           <h3>Privacy 🆕</h3>
           <p>
             <strong>Nothing you upload is saved or sent anywhere.</strong>
@@ -596,7 +671,9 @@
             optional <strong>exoplanet search</strong>, which queries
             NASA's public Exoplanet Archive via a thin proxy edge function
             (the proxy adds zero logging — it exists only because NASA's
-            TAP service blocks browser CORS).
+            TAP service blocks browser CORS). Even the fonts are
+            self-hosted, so no third party — Google included — sees your
+            visit.
           </p>
 
           <h3>Made by</h3>

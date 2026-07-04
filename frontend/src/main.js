@@ -1,5 +1,12 @@
 // Entry point: wires UI ↔ Three.js scene ↔ Web Worker.
 
+// Self-hosted variable fonts (bundled by Vite — no request ever leaves the
+// origin, which is what the privacy claim in the README promises).
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
+
 import './style.css';
 import { createScene } from './scene.js';
 import { setupUI }     from './ui.js';
@@ -16,14 +23,15 @@ const ui = setupUI({
   onCustomMask:   (maskFile, texFile, params) =>
                     loadCustomFromFile(maskFile, texFile, params),
   onCalculate:    () => startCalculation(),
+  onCancel:       () => cancelCalculation(),
   onExoSearch:    (q) => searchExoplanets(q),
   onExoPick:      (p) => loadExoplanet(p),
   // Slider drives the mask↔texture blend uniform directly. Three.js is
   // responsible for re-rendering on the next frame; we just push the value.
   onMaskMix:      (v) => sceneApi.setMaskMix(v),
-  // Mode changes don't need anything beyond UI state — the worker reads
-  // ui.getMode() at calculation start.
-  onModeChange:   () => { /* state is read at run time */ },
+  // Mode changes reset the "run" URL flag — a share link should only
+  // auto-run the exact body+mode combination it was copied from.
+  onModeChange:   () => { hasRunOnCurrent = false; updateUrl(); },
 });
 
 // === State ===
@@ -31,6 +39,8 @@ let activePlanet  = null;
 let activeMaskUrl = null;
 let activeMaskCachedData = null;
 let worker = null;
+let lastPhase = 'idle';          // last phase reported by the worker
+let hasRunOnCurrent = false;     // true once a search ran on this body+mode
 
 // === Init ===
 init().catch((err) => {
@@ -42,8 +52,70 @@ async function init() {
   ui.setPlanetSubtitle('Loading catalogue…');
   const planets = await fetchPlanets();
   ui.setPlanetCatalog(planets);
-  await loadPlanet(planets[0].id);
+
+  // --- Shareable URLs: ?body=<id>&mode=<nemo|anti-nemo>&run=1 ---
+  const params = new URLSearchParams(location.search);
+  const bodyParam = params.get('body') || '';
+  const modeParam = params.get('mode') || '';
+  const autoRun   = params.get('run') === '1';
+
+  let loaded = false;
+  if (bodyParam.startsWith('exo:')) {
+    // Exoplanet share link: re-search NASA by name and pick the exact match.
+    loaded = await tryLoadSharedExoplanet(bodyParam.slice(4));
+  } else if (bodyParam && planets.some((p) => p.id === bodyParam)) {
+    await loadPlanet(bodyParam);
+    loaded = true;
+  }
+  if (!loaded) await loadPlanet(planets[0].id);
+
+  if (modeParam === 'anti-nemo') ui.setMode('anti-nemo');
   ui.setProgress(0, 'idle');
+
+  if (autoRun) startCalculation();
+
+  registerServiceWorker();
+}
+
+/** Load an exoplanet referenced in a share link. Returns true on success. */
+async function tryLoadSharedExoplanet(name) {
+  if (!name) return false;
+  try {
+    const data = await searchExoplanets(name);
+    const match = (data.results || []).find(
+      (r) => String(r.name).toLowerCase() === name.toLowerCase(),
+    ) || (data.results || [])[0];
+    if (!match) return false;
+    await loadExoplanet(match);
+    return true;
+  } catch {
+    return false;   // offline / API down → fall back to the default body
+  }
+}
+
+// --- URL state (replaceState — never pollutes the back button) ---
+function updateUrl() {
+  if (!activePlanet) return;
+  const params = new URLSearchParams();
+  // Custom planets can't be shared (the files live on the user's machine).
+  if (activePlanet.id !== '__custom__') params.set('body', activePlanet.id);
+  const mode = ui.getMode();
+  if (mode !== 'nemo') params.set('mode', mode);
+  if (hasRunOnCurrent && activePlanet.id !== '__custom__') params.set('run', '1');
+  const qs = params.toString();
+  history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+}
+
+// --- PWA: offline support. The service worker caches the app shell and
+//     visited textures so the whole app works without a network connection
+//     (except the live exoplanet search). Production only — it would fight
+//     Vite's dev-server module graph in dev. ---
+function registerServiceWorker() {
+  if (!import.meta.env.PROD) return;
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js').catch((e) => {
+    console.warn('[sw] registration failed', e);
+  });
 }
 
 // === Catalogue planets ===
@@ -54,9 +126,19 @@ async function loadPlanet(planetId) {
 }
 
 async function usePlanet(p) {
+  // Kill any in-flight calculation FIRST. Without this, a worker started
+  // on the previous planet keeps posting and its 'done' would be rendered
+  // onto the new planet — wrong result, wrong circle radius.
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+  ui.setCalculating(false);
+
   activePlanet         = p;
   activeMaskUrl        = p.mask;
   activeMaskCachedData = null;
+  hasRunOnCurrent      = false;
   ui.setActivePlanet(p.id);
   ui.setPlanetSubtitle(`${p.displayName || p.name} · R = ${p.radiusKm} km`);
   ui.setPlanetDescription(p.description || '');
@@ -74,6 +156,7 @@ async function usePlanet(p) {
   // Reset the slider to the visual texture on planet change — switching
   // bodies with the mask half-revealed is jarring.
   ui.setMaskMix(0);
+  updateUrl();
   await sceneApi.setPlanet(p);
 }
 
@@ -121,6 +204,7 @@ async function loadCustomFromFile(maskFile, texFile = null, params = {}) {
     if (maskFile) validateUploadOrThrow(maskFile);
     if (texFile)  validateUploadOrThrow(texFile);
 
+    ui.setUploadWarning(null);
     ui.setPlanetSubtitle('Processing image…');
 
     let maskImageData;     // ImageData used by the worker
@@ -154,6 +238,12 @@ async function loadCustomFromFile(maskFile, texFile = null, params = {}) {
         threshold: generated.threshold,
       };
     }
+
+    // Equirectangular maps are 2:1 — anything else is probably a sphere
+    // render, a screenshot or a square texture, and the algorithm will
+    // misread every pixel's (lat, lon). Warn, but don't block: the user
+    // may know what they're doing (e.g. a slightly cropped map).
+    warnIfNotEquirectangular(maskImageData);
 
     const sourceName = (maskFile || texFile).name;
     const displayName = sanitiseDisplayName(params.name || sourceName);
@@ -198,6 +288,18 @@ function clampNumber(value, fallback, lo, hi) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(lo, Math.min(hi, n));
+}
+
+/** Warn (non-blocking) when an upload doesn't look like a 2:1 equirect map. */
+function warnIfNotEquirectangular({ width, height }) {
+  const ratio = width / (2 * height);
+  if (Math.abs(ratio - 1) > 0.05) {
+    ui.setUploadWarning(
+      `This image is ${width}×${height} (${(width / height).toFixed(2)}:1) — ` +
+      `an equirectangular map should be 2:1. Sphere renders, screenshots ` +
+      `or square textures will give wrong results.`
+    );
+  }
 }
 
 /** Validate the File object up-front. Throws on rejection. */
@@ -330,7 +432,12 @@ async function startCalculation() {
     return;
   }
 
+  lastPhase = 'extract';
+  hasRunOnCurrent = true;
+  updateUrl();
+
   ui.setCalculating(true);
+  ui.announce('Search started.');
   ui.showResult(null);
   ui.setProgress(0, 'extract');
   // Auto-collapse the Mission Control panel so the planet takes the screen
@@ -379,10 +486,40 @@ async function startCalculation() {
   );
 }
 
+/** Stop a running search: kill the worker, restore the idle UI. */
+function cancelCalculation() {
+  if (!worker) return;
+  worker.terminate();
+  worker = null;
+  ui.setCalculating(false);
+  ui.setProgress(0, 'stopped');
+  ui.announce('Search stopped.');
+  sceneApi.endCalculation();
+}
+
+/**
+ * OpenStreetMap link for the result — only meaningful on modern Earth
+ * (the paleogeographic epochs use continental positions that no longer
+ * match today's coordinates, and other bodies obviously aren't mapped).
+ */
+function mapUrlFor(planet, best) {
+  if (!planet || planet.id !== 'earth' || !best) return null;
+  const lat = best.lat.toFixed(4);
+  const lon = best.lon.toFixed(4);
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=4/${lat}/${lon}`;
+}
+
 function handleWorkerMessage(msg) {
   switch (msg.type) {
     case 'phase':
-      ui.setProgress(0, msg.phase);
+      lastPhase = msg.phase;
+      // 'refine' keeps the bar high instead of snapping back to zero
+      // (the scan already reached 100%); 'runnerups' happens after 'done'
+      // so the bar stays full.
+      ui.setProgress(
+        msg.phase === 'refine' ? 0.95 : msg.phase === 'runnerups' ? 1.0 : 0,
+        msg.phase,
+      );
       break;
 
     case 'progress':
@@ -401,6 +538,9 @@ function handleWorkerMessage(msg) {
       break;
 
     case 'best':
+      if (lastPhase === 'refine' && msg.pct) {
+        ui.setProgress(Math.min(msg.pct, 0.99), 'refine');
+      }
       ui.setNemoRadius(msg.best.d);
       ui.setLatLon(msg.best.lat, msg.best.lon);
       sceneApi.updateBest(msg.best);
@@ -409,10 +549,25 @@ function handleWorkerMessage(msg) {
     case 'done':
       ui.setProgress(1.0, 'done');
       ui.setCalculating(false);
-      ui.showResult(msg.best);
+      ui.showResult(msg.best, { mapUrl: mapUrlFor(activePlanet, msg.best) });
       ui.setNemoRadius(msg.best.d);
       ui.setLatLon(msg.best.lat, msg.best.lon);
+      ui.announce(
+        `Search complete. Result at ${msg.best.lat.toFixed(2)} degrees, ` +
+        `${msg.best.lon.toFixed(2)} degrees, ` +
+        `${msg.best.d.toFixed(0)} kilometres from the nearest boundary.`
+      );
       sceneApi.revealFinal(msg.best, activePlanet.radiusKm);
+      break;
+
+    // Arrives a moment after 'done' — the worker keeps computing the
+    // secondary poles in the background while the main marker is shown.
+    case 'runnerups':
+      ui.setProgress(1.0, 'done');
+      if (msg.runnerUps && msg.runnerUps.length) {
+        ui.showRunnerUps(msg.runnerUps);
+        sceneApi.showRunnerUps(msg.runnerUps, activePlanet.radiusKm);
+      }
       break;
 
     case 'error':
