@@ -11,7 +11,13 @@
       "axialTiltDeg": 23.44,
       "description": "Our planet. Known Nemo Point at 48.88°S, 123.39°W, ~2688 km from any land.",
       "category": "rocky-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "epochMa": 0,
+      "epochLabel": "Today",
+      "atmosphere": {
+        "color": "#4da6ff",
+        "intensity": 0.62
+      }
     },
     {
       "id": "europa",
@@ -24,7 +30,11 @@
       "axialTiltDeg": 0.1,
       "description": "Has a global subsurface ocean of liquid water under a crust of ice. The dark lineae (cracks) are where briny water from below seeps to the surface — we treat them as the 'ocean' equivalent for the algorithm.",
       "category": "moon-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "atmosphere": {
+        "color": "#88ccff",
+        "intensity": 0.32
+      }
     },
     {
       "id": "enceladus",
@@ -37,7 +47,11 @@
       "axialTiltDeg": 0.02,
       "description": "Saturn's ice moon vents its global subsurface ocean through the four south-polar 'tiger stripes' (Damascus, Baghdad, Cairo, Alexandria sulci). Synthetic map with the real stripe geometry — the active fissures act as the 'ocean' for the algorithm.",
       "category": "moon-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "atmosphere": {
+        "color": "#a8e6ff",
+        "intensity": 0.38
+      }
     },
     {
       "id": "titan",
@@ -50,7 +64,28 @@
       "axialTiltDeg": 26.73,
       "description": "Only known body besides Earth with stable surface lakes — liquid methane / ethane, mostly concentrated near the north pole (Kraken, Ligeia, Punga maria).",
       "category": "moon-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "atmosphere": {
+        "color": "#f0a848",
+        "intensity": 0.72
+      }
+    },
+    {
+      "id": "ganymede",
+      "name": "Ganymede",
+      "displayName": "Ganymede (Jupiter moon)",
+      "radiusKm": 2634.1,
+      "texture": "/textures/ganymede.jpg",
+      "mask": "/textures/ganymede_mask.png",
+      "rotationPeriodH": 171.71,
+      "axialTiltDeg": 0.2,
+      "description": "Largest moon in the Solar System, harboring a global subsurface saltwater ocean beneath its icy crust. Bright grooved icy sulci act as the search area; ancient dark cratered regions (Galileo, Marius, Perrine, Nicholson, Barnard regios) form the boundary.",
+      "category": "moon-with-liquid",
+      "hasLiquid": true,
+      "atmosphere": {
+        "color": "#8cb8e8",
+        "intensity": 0.25
+      }
     },
     {
       "id": "pleistocene",
@@ -63,7 +98,13 @@
       "axialTiltDeg": 23.44,
       "description": "Last Glacial Maximum, 21,000 years ago. Massive Laurentide and Fennoscandian ice sheets, sea level ~120 m lower than today, Beringia and Sundaland exposed.",
       "category": "rocky-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "epochMa": 0.021,
+      "epochLabel": "21 ka",
+      "atmosphere": {
+        "color": "#5cb2ff",
+        "intensity": 0.62
+      }
     },
     {
       "id": "cretaceous",
@@ -76,7 +117,13 @@
       "axialTiltDeg": 23.44,
       "description": "Aptian Age, mid-Cretaceous. High sea levels, Western Interior Seaway floods central N. America, Atlantic just opening, no ice caps.",
       "category": "rocky-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "epochMa": 120,
+      "epochLabel": "120 Ma",
+      "atmosphere": {
+        "color": "#64b0e6",
+        "intensity": 0.66
+      }
     },
     {
       "id": "triassic_pangea",
@@ -89,7 +136,13 @@
       "axialTiltDeg": 23.44,
       "description": "Olenekian Age, Early Triassic. The supercontinent Pangea — every landmass merged into one — surrounded by the global Panthalassa Ocean.",
       "category": "rocky-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "epochMa": 250,
+      "epochLabel": "250 Ma",
+      "atmosphere": {
+        "color": "#68ace0",
+        "intensity": 0.65
+      }
     },
     {
       "id": "devonian",
@@ -102,7 +155,13 @@
       "axialTiltDeg": 23.44,
       "description": "Famennian Age, Late Devonian. Laurussia and Gondwana drifting toward collision. First forests, first tetrapods crawling onto land.",
       "category": "rocky-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "epochMa": 370,
+      "epochLabel": "370 Ma",
+      "atmosphere": {
+        "color": "#6aa8d8",
+        "intensity": 0.64
+      }
     },
     {
       "id": "cambrian",
@@ -115,7 +174,13 @@
       "axialTiltDeg": 23.44,
       "description": "Mid-Cambrian. Gondwana straddles the south pole, Laurentia near the equator, mostly small continents. Cambrian explosion of multicellular life in shallow seas.",
       "category": "rocky-with-liquid",
-      "hasLiquid": true
+      "hasLiquid": true,
+      "epochMa": 510,
+      "epochLabel": "510 Ma",
+      "atmosphere": {
+        "color": "#72a6d4",
+        "intensity": 0.64
+      }
     },
     {
       "id": "mars",
@@ -128,7 +193,11 @@
       "axialTiltDeg": 25.19,
       "description": "No surface liquid — we use the MOLA hypsometric map: low-elevation plains as the search area, highlands and mountains as the boundary.",
       "category": "rocky",
-      "hasLiquid": false
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#e07a47",
+        "intensity": 0.45
+      }
     },
     {
       "id": "moon",
@@ -141,7 +210,8 @@
       "axialTiltDeg": 6.68,
       "description": "Lunar 'maria' (dark basaltic plains) act as the search area; bright highlands are the boundary.",
       "category": "rocky",
-      "hasLiquid": false
+      "hasLiquid": false,
+      "atmosphere": null
     },
     {
       "id": "venus",
@@ -154,7 +224,11 @@
       "axialTiltDeg": 177.36,
       "description": "Hypothetical Venus: lowlands as basin, tesserae and volcanic plateaus as boundary.",
       "category": "rocky",
-      "hasLiquid": false
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#f2cc7e",
+        "intensity": 0.68
+      }
     },
     {
       "id": "mercury",
@@ -167,7 +241,8 @@
       "axialTiltDeg": 0.034,
       "description": "Smooth impact plains as search area, cratered highlands as boundary.",
       "category": "rocky",
-      "hasLiquid": false
+      "hasLiquid": false,
+      "atmosphere": null
     },
     {
       "id": "pluto",
@@ -180,7 +255,42 @@
       "axialTiltDeg": 122.53,
       "description": "Sputnik Planitia (the 'heart') and other icy basins as search area. New Horizons (2015) only imaged one hemisphere well, so the south polar region is procedurally extended from Pluto's tonal palette.",
       "category": "dwarf",
-      "hasLiquid": false
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#7fb8e6",
+        "intensity": 0.28
+      }
+    },
+    {
+      "id": "io",
+      "name": "Io",
+      "displayName": "Io (Jupiter moon)",
+      "radiusKm": 1821.6,
+      "texture": "/textures/io.jpg",
+      "mask": "/textures/io_mask.png",
+      "rotationPeriodH": 42.46,
+      "axialTiltDeg": 0.05,
+      "description": "The most volcanically active world in the Solar System. Vivid sulfur-yellow volcanic plains serve as the search area; dark active paterae, calderas (Loki, Pele, Prometheus, Tvashtar) and montane highlands form the boundary.",
+      "category": "moon",
+      "hasLiquid": false,
+      "atmosphere": null
+    },
+    {
+      "id": "triton",
+      "name": "Triton",
+      "displayName": "Triton (Neptune moon)",
+      "radiusKm": 1353.4,
+      "texture": "/textures/triton.jpg",
+      "mask": "/textures/triton_mask.png",
+      "rotationPeriodH": 141.04,
+      "axialTiltDeg": 156.88,
+      "description": "Neptune's retrograde captured Kuiper Belt moon. Smooth cryovolcanic icy-teal plains form the search area; the rose-cream south polar nitrogen frost cap (streaked by dark geyser plumes) and dimpled cantaloupe ridges form the boundary.",
+      "category": "moon",
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#b8d4ee",
+        "intensity": 0.3
+      }
     }
   ]
 }

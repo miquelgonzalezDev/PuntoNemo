@@ -26,12 +26,12 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 TEX_DIR = ROOT / 'frontend' / 'public' / 'textures'
 PLANETS_JSON = ROOT / 'frontend' / 'public' / 'data' / 'planets.json'
-MAX_SIZE = 480
+MAX_SIZE = 720
 THRESHOLD = 128
 
-# Bodies for which Anti-Nemo is geologically meaningful (have real ocean).
+# Bodies for which Anti-Nemo is geologically meaningful (have real liquid).
 LIQUID_BODIES = {
-    'earth', 'europa', 'titan',
+    'earth', 'europa', 'enceladus', 'titan', 'ganymede',
     'pleistocene', 'cretaceous', 'triassic_pangea',
     'devonian', 'cambrian',
 }
@@ -43,21 +43,24 @@ EARTH_REFERENCES = [
 ]
 
 
-def load_mask_maxpool(path: Path):
+def load_mask_pooled(path: Path, pooling: str = 'min'):
+    """Mode-aware pooling: 'min' preserves narrow ocean/crack boundaries in Anti-Nemo."""
     img = Image.open(path).convert('L')
     w0, h0 = img.size
+    if max(w0, h0) <= MAX_SIZE:
+        return np.array(img), w0, h0
     k = MAX_SIZE / max(w0, h0)
-    w, h = max(1, int(w0 * k)), max(1, int(h0 * k))
-    if w == w0 and h == h0:
-        return np.array(img), w, h
+    w, h = max(1, round(w0 * k)), max(1, round(h0 * k))
     arr = np.array(img)
     out = np.zeros((h, w), dtype=np.uint8)
     bx = w0 / w; by = h0 / h
+    use_min = pooling == 'min'
     for yi in range(h):
-        y0 = int(yi * by); y1 = max(y0 + 1, int((yi + 1) * by))
+        y0 = int(yi * by); y1 = min(h0, max(y0 + 1, int((yi + 1) * by)))
         for xi in range(w):
-            x0 = int(xi * bx); x1 = max(x0 + 1, int((xi + 1) * bx))
-            out[yi, xi] = arr[y0:y1, x0:x1].max()
+            x0 = int(xi * bx); x1 = min(w0, max(x0 + 1, int((xi + 1) * bx)))
+            block = arr[y0:y1, x0:x1]
+            out[yi, xi] = block.min() if use_min else block.max()
     return out, w, h
 
 
@@ -125,7 +128,7 @@ def main():
             print(f'{p["id"]:18} -- mask not found')
             continue
         t0 = perf_counter()
-        mask, w, h = load_mask_maxpool(mask_path)
+        mask, w, h = load_mask_pooled(mask_path, pooling='min')
         result = find_pole(mask, w, h, p['radiusKm'], mode='anti-nemo')
         dt = perf_counter() - t0
         if result is None:
