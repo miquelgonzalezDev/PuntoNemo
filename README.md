@@ -1,13 +1,13 @@
-# Finding Nemo — Planetary Pole of Inaccessibility
+# Finding Nemo — Planetary Pole of Inaccessibility (v2.0)
 
 Interactive 3D web app that calculates and visualises the **Nemo Point** —
-the spot on a planet's surface farthest from any boundary — for **14
+the spot on a planet's surface farthest from any boundary — for **17
 worlds**: Earth (in 6 geological epochs!), Mars, the Moon, Venus,
-Mercury, Pluto, Europa, Enceladus, Titan, plus any custom map you upload
-or any exoplanet from NASA's archive.
+Mercury, Pluto, Europa, Enceladus, Titan, Ganymede, Io, Triton, plus any
+custom map you upload or any exoplanet from NASA's archive.
 
 **Live:** <https://findingnemo.vercel.app>
-**Repo:** <https://github.com/Miquel44/PuntoNemo>
+**Repo:** <https://github.com/miquelgonzalezDev/PuntoNemo>
 
 Everything — the 3D rendering, the algorithm, the mask processing, the
 procedural exoplanet generator — runs **entirely in the browser**. There
@@ -17,6 +17,14 @@ to NASA's public Exoplanet Archive through a thin proxy edge function
 (no logging — it exists only because NASA's TAP service blocks browser
 CORS).
 
+## What's new in v2.0
+
+- **14× faster coastline-only solver + 720 px accuracy:** 8-connected perimeter extraction (`src/nemo-core.js`) strips interior land pixels with 0.000 km error, enabling higher-resolution 720 px masks, mode-aware max/min pooling (fixing Anti-Nemo boundary erosion on Earth and Europa), 3D tangent-plane polar refinement, an **Instant ⚡** mode, and automated Node unit tests (`npm test`).
+- **3 new Solar System moons (17 worlds total):** **Ganymede** (tier-1 global subsurface ocean), **Io** (volcanic paterae), and **Triton** (cryovolcanic plains & cantaloupe terrain), while optimizing the entire texture bundle by **-79%** (68 MB → 14 MB).
+- **Cinematic 3D upgrades:** Per-planet Fresnel atmosphere halos, 3D planetary rings and quintic domain-warped fBM procedural exoplanets, toggleable lat/lon graticule, orbital laser triangulation scan with 3 converging emitters, Deep Time pole-to-pole continent sweep across Earth's 6 epochs, and smooth orbital fly-by transitions.
+- **Redesigned observatory UI:** Unobstructed full-bleed space canvas, unified Deep Time + control dock, frameless telemetry readout with live sonar shore-bearing dial, clickable `#1/#2/#3` pole inspection, PNG snapshot export, keyboard shortcuts (`Space`, `M`, `G`, `V`, `I`, `1/2/3`), and handcrafted biological fish Easter-egg illustrations.
+- **Security & maintenance:** Fixed the Vercel edge-function query regex (restoring hyphenated searches like `TRAPPIST-1`), strict ADQL allowlist, hardened FastAPI + non-root Docker, upgraded Vite to `6.4.6` (0 `npm audit` vulnerabilities), and Service Worker v2.
+
 ## The catalogue
 
 | # | Body | Real liquid? | What the algorithm searches |
@@ -25,16 +33,19 @@ CORS).
 | 2 | 🛰️ Europa (Jupiter moon) | 💧 | Dark lineae over subsurface ocean |
 | 3 | 🛰️ Enceladus (Saturn moon) | 💧 | South-polar tiger stripes venting the subsurface ocean² |
 | 4 | 🛰️ Titan (Saturn moon) | 💧 | Real methane lakes (Kraken, Ligeia, Punga…) |
-| 5 | 🌍 Earth — Pleistocene (21 ka) | 💧 | Last Glacial Maximum |
-| 6 | 🌍 Earth — Cretaceous (120 Ma) | 💧 | Dinosaur-era seas |
-| 7 | 🌍 Earth — Pangea (250 Ma) | 💧 | Panthalassa global ocean |
-| 8 | 🌍 Earth — Devonian (370 Ma) | 💧 | Early forest era |
-| 9 | 🌍 Earth — Cambrian (510 Ma) | 💧 | Cambrian explosion era |
-| 10 | 🔴 Mars | proxy | Low elevation plains (NASA MOLA) |
-| 11 | 🌑 Moon | proxy | Lunar maria (basaltic plains) |
-| 12 | 🟠 Venus | proxy | Low albedo lowlands |
-| 13 | ⚫ Mercury | proxy | Smooth impact basins |
-| 14 | ❄️ Pluto | proxy | Sputnik Planitia & icy basins¹ |
+| 5 | 🛰️ Ganymede (Jupiter moon) | 💧 | Bright grooved icy sulci over subsurface ocean |
+| 6 | 🌍 Earth — Pleistocene (21 ka) | 💧 | Last Glacial Maximum |
+| 7 | 🌍 Earth — Cretaceous (120 Ma) | 💧 | Dinosaur-era seas |
+| 8 | 🌍 Earth — Pangea (250 Ma) | 💧 | Panthalassa global ocean |
+| 9 | 🌍 Earth — Devonian (370 Ma) | 💧 | Early forest era |
+| 10 | 🌍 Earth — Cambrian (510 Ma) | 💧 | Cambrian explosion era |
+| 11 | 🔴 Mars | proxy | Low elevation plains (NASA MOLA) |
+| 12 | 🌑 Moon | proxy | Lunar maria (basaltic plains) |
+| 13 | 🟠 Venus | proxy | Low albedo lowlands |
+| 14 | ⚫ Mercury | proxy | Smooth impact basins |
+| 15 | ❄️ Pluto | proxy | Sputnik Planitia & icy basins¹ |
+| 16 | 🌋 Io (Jupiter moon) | proxy | Sulfur plains away from volcanic paterae |
+| 17 | 🧊 Triton (Neptune moon) | proxy | Smooth cryovolcanic plains |
 
 The catalogue is split in two tiers. Bodies with real liquid (rows 1-9)
 produce **geologically meaningful** Nemo points — the algorithm finds
