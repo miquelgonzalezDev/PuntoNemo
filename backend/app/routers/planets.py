@@ -29,4 +29,4 @@ def get_planet(planet_id: str) -> dict:
     for p in _load_planets():
         if p["id"] == planet_id:
             return p
-    raise HTTPException(status_code=404, detail=f"Planet '{planet_id}' not found")
+    raise HTTPException(status_code=404, detail="Planet not found")

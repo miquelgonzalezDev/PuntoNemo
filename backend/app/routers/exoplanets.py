@@ -1,34 +1,35 @@
-"""Búsqueda en vivo del NASA Exoplanet Archive vía TAP sync.
-
-Para evitar latencia y CORS desde el browser, hacemos el proxy desde FastAPI.
-TAP endpoint: https://exoplanetarchive.ipac.caltech.edu/TAP/sync
-"""
+"""Live NASA Exoplanet Archive search proxy via TAP sync."""
 from __future__ import annotations
 
-import httpx
-from fastapi import APIRouter, HTTPException, Query
+import logging
+import re
 
+import httpx
+from fastapi import APIRouter, HTTPException, Query, Response
+
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/exoplanets", tags=["exoplanets"])
 
 NASA_TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 
-# Campos que pedimos. Más en https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html
 DEFAULT_COLS = (
     "pl_name, hostname, pl_rade, pl_bmasse, pl_eqt, "
     "st_teff, st_rad, sy_dist, discoverymethod, disc_year"
 )
 
+_ALLOWED_QUERY_RE = re.compile(r"[^A-Za-z0-9 .+\-/]")
+
 
 @router.get("/search")
 async def search_exoplanets(
-    q: str = Query("", description="Sub-cadena por nombre del planeta o estrella"),
-    limit: int = Query(20, ge=1, le=100, description="Máximo de resultados"),
+    response: Response,
+    q: str = Query("", max_length=100, description="Substring of planet or host star name"),
+    limit: int = Query(20, ge=1, le=100, description="Maximum results"),
 ) -> dict:
-    """Busca exoplanetas confirmados cuyo nombre contiene `q`."""
-    # pscomppars = composite parameters table (1 fila por planeta).
-    # Aquí NO hay 'default_flag' (eso vive en la tabla `ps`). Filtramos
-    # solo por subcadena del nombre / estrella.
-    q_safe = q.replace("'", "''")
+    """Search confirmed exoplanets whose name or host matches `q`."""
+    clean_q = _ALLOWED_QUERY_RE.sub("", q).strip()
+    q_safe = clean_q.replace("'", "''")
+
     if q_safe:
         where_sql = (
             f"LOWER(pl_name) LIKE LOWER('%{q_safe}%') "
@@ -41,7 +42,6 @@ async def search_exoplanets(
             f"ORDER BY disc_year DESC"
         )
     else:
-        # Sin query: devolvemos los descubrimientos más recientes
         adql = (
             f"SELECT TOP {limit} {DEFAULT_COLS} "
             f"FROM pscomppars "
@@ -51,16 +51,30 @@ async def search_exoplanets(
 
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
-            r = await client.get(NASA_TAP, params=params)
+            r = await client.get(
+                NASA_TAP,
+                params=params,
+                headers={"user-agent": "finding-nemo/2.0 (FastAPI)"},
+            )
             r.raise_for_status()
             data = r.json()
+    except httpx.TimeoutException as exc:
+        logger.warning("NASA TAP timeout: %s", exc)
+        raise HTTPException(
+            status_code=504,
+            detail="Upstream timeout",
+            headers={"Cache-Control": "no-store"},
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"NASA TAP error: {exc}") from exc
+        logger.warning("NASA TAP error: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="Upstream error",
+            headers={"Cache-Control": "no-store"},
+        ) from exc
 
-    # Normalizamos campos a algo más amigable para el front
     results = []
     for row in data:
-        # pl_rade está en radios terrestres; calculamos el km equivalente
         r_earth = row.get("pl_rade")
         radius_km = r_earth * 6371 if r_earth else None
         results.append(
@@ -80,4 +94,5 @@ async def search_exoplanets(
             }
         )
 
-    return {"query": q, "count": len(results), "results": results}
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return {"query": clean_q, "count": len(results), "results": results}

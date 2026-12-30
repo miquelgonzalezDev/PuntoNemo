@@ -21,10 +21,13 @@ const COLS = (
 );
 const TIMEOUT_MS = 20_000;
 
-// Code points we strip from the search query (same as CF version):
+// Code points stripped from search queries (ASCII escapes — never raw control/bidi bytes):
 //   C0/C1 controls, zero-width + LRM/RLM, bidi overrides, bidi isolates.
 const DANGEROUS_CODE_POINTS =
-  /[ --​-‏‪-‮⁦-⁩]/g;
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
+// NASA exoplanet & host names only use ASCII alphanumerics, spaces, and . + - /
+// Strict allowlist also eliminates ADQL LIKE wildcards (% and _) and quotes.
+const ALLOWED_QUERY_CHARS = /[^A-Za-z0-9 .+\-/]/g;
 
 export default async function handler(request) {
   if (request.method !== 'GET') {
@@ -35,7 +38,7 @@ export default async function handler(request) {
 
   // === Input validation & sanitisation ===
   let rawQ = (url.searchParams.get('q') || '').slice(0, 100);
-  rawQ = rawQ.replace(DANGEROUS_CODE_POINTS, '');
+  rawQ = rawQ.replace(DANGEROUS_CODE_POINTS, '').replace(ALLOWED_QUERY_CHARS, '').trim();
   const q = rawQ.replace(/'/g, "''");
 
   let limit = parseInt(url.searchParams.get('limit') || '20', 10);

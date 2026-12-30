@@ -1,102 +1,95 @@
 // Auto mask generator for user-uploaded textures.
 //
-// When the user provides ONLY a visual texture (no separate B/W mask),
-// we derive a mask from the texture in the browser. The mask resolution
-// matches the texture resolution exactly — a 4K texture yields a 4K
-// mask, a 512px texture yields a 512px mask. Detail quality depends on
-// the source: a clean Earth-style daymap gives a crisp coastline; a
-// sphere render or a noisy photo gives a noisy mask.
+// Derives a B/W mask from a colour texture in the browser:
+//   - 'blue': water = blue-dominant pixels (Earth-style maps)
+//   - 'luma': water = darkest 30% of pixels by luminance (via O(n) 256-bin histogram)
 //
-// Two detection methods, mirroring scripts/download_textures.py:
-//
-//   - 'blue': water = blue-dominant pixels (works on Earth-style maps
-//     where oceans are clearly blue). Heuristic identical to the Python
-//     pipeline so the catalogue planets and user uploads classify
-//     consistently.
-//
-//   - 'luma': water = darkest 30 % of pixels by brightness. Works for
-//     monochrome bodies (Mars-style, lunar maria, Pluto, anything where
-//     "search region" is just "the dim parts").
-//
-// We auto-pick: if ≥ 8 % of pixels look blue-dominant, use 'blue';
-// otherwise fall back to 'luma'. The chosen method is reported back so
-// the UI can tell the user what the algorithm assumed.
+// Handles transparent PNG pixels cleanly (composites alpha over dark ocean / flags
+// uniform zero-variance images instead of silently outputting all-black).
 
-const BLUE_RATIO_TRIGGER = 0.08;   // ≥ this fraction blue → 'blue' method
-const LUMA_PERCENTILE    = 0.30;   // darkest 30 % → ocean / search region
+const BLUE_RATIO_TRIGGER = 0.08;
+const LUMA_PERCENTILE    = 0.30;
 
-/**
- * Generate a B/W mask ImageData from a colour texture ImageData.
- *
- * @param {ImageData|{data,width,height}} src   Source colour image.
- * @param {object} [opts]
- * @param {'auto'|'blue'|'luma'} [opts.method='auto']
- * @param {number} [opts.lumaPercentile]  Override the 30 % default.
- * @returns {{
- *   imageData: ImageData,
- *   dataUrl:   string,         // PNG data URL ready for Three.js
- *   method:    'blue'|'luma',
- *   blueRatio: number,
- *   threshold: number          // luma cut-off used (NaN for blue method)
- * }}
- */
 export function generateMaskFromTexture(src, opts = {}) {
-  const data   = src.data;
-  const width  = src.width;
+  const data = src.data;
+  const width = src.width;
   const height = src.height;
-  const n      = width * height;
+  const n = width * height;
   const requested = opts.method || 'auto';
 
-  // 1) Count blue-dominant pixels to choose the method (when auto).
   let bluePixels = 0;
+  let opaquePixels = 0;
   for (let i = 0; i < n; i++) {
-    const r = data[i * 4];
-    const g = data[i * 4 + 1];
-    const b = data[i * 4 + 2];
+    const k = i * 4;
+    const a = data[k + 3];
+    if (a < 16) continue;
+    opaquePixels++;
+    const r = data[k];
+    const g = data[k + 1];
+    const b = data[k + 2];
     if (b > r * 1.15 && b > g * 1.05 && r < 110) bluePixels++;
   }
-  const blueRatio = bluePixels / n;
+  const denom = Math.max(1, opaquePixels);
+  const blueRatio = bluePixels / denom;
   const method = requested === 'auto'
     ? (blueRatio >= BLUE_RATIO_TRIGGER ? 'blue' : 'luma')
     : requested;
 
-  // 2) Build the mask.
   const out = new Uint8ClampedArray(n * 4);
   let threshold = NaN;
+  let warning = null;
 
   if (method === 'blue') {
     for (let i = 0; i < n; i++) {
-      const r = data[i * 4];
-      const g = data[i * 4 + 1];
-      const b = data[i * 4 + 2];
-      const isWater = (b > r * 1.15 && b > g * 1.05 && r < 110);
-      const v = isWater ? 0 : 255;
       const k = i * 4;
+      const a = data[k + 3];
+      const r = data[k];
+      const g = data[k + 1];
+      const b = data[k + 2];
+      // Transparent pixels count as search region (water/empty).
+      const isWater = a < 16 || (b > r * 1.15 && b > g * 1.05 && r < 110);
+      const v = isWater ? 0 : 255;
       out[k] = v; out[k + 1] = v; out[k + 2] = v; out[k + 3] = 255;
     }
   } else {
-    // Compute a single threshold via percentile so the result is
-    // robust to overall image brightness (a dark Mars and a bright
-    // Earth would otherwise need different absolute thresholds).
-    const lumas = new Float32Array(n);
+    // O(n) 256-bin luminance histogram (zero sort allocation, <2ms for 1M px).
+    const lumas = new Uint8Array(n);
+    const hist = new Uint32Array(256);
+    let minL = 255;
+    let maxL = 0;
+
     for (let i = 0; i < n; i++) {
-      lumas[i] = 0.299 * data[i * 4]
-               + 0.587 * data[i * 4 + 1]
-               + 0.114 * data[i * 4 + 2];
-    }
-    threshold = percentile(lumas, opts.lumaPercentile ?? LUMA_PERCENTILE);
-    for (let i = 0; i < n; i++) {
-      const v = lumas[i] > threshold ? 255 : 0;
       const k = i * 4;
-      out[k] = v; out[k + 1] = v; out[k + 2] = v; out[k + 3] = 255;
+      const a = data[k + 3] / 255;
+      const l = Math.round(
+        (0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2]) * a,
+      );
+      lumas[i] = l;
+      hist[l]++;
+      if (l < minL) minL = l;
+      if (l > maxL) maxL = l;
+    }
+
+    if (minL === maxL) {
+      warning = 'Uploaded image has uniform brightness — auto-mask cannot separate land from ocean.';
+      const v = maxL > 127 ? 255 : 0;
+      for (let i = 0; i < n; i++) {
+        const k = i * 4;
+        out[k] = v; out[k + 1] = v; out[k + 2] = v; out[k + 3] = 255;
+      }
+      threshold = maxL;
+    } else {
+      threshold = histogramPercentile(hist, n, opts.lumaPercentile ?? LUMA_PERCENTILE);
+      for (let i = 0; i < n; i++) {
+        const v = lumas[i] > threshold ? 255 : 0;
+        const k = i * 4;
+        out[k] = v; out[k + 1] = v; out[k + 2] = v; out[k + 3] = 255;
+      }
     }
   }
 
-  // 3) Pack into ImageData + PNG data URL (PNG = lossless, mandatory for
-  //    a 1-bit-ish mask — JPEG would introduce greyscale artefacts that
-  //    break the threshold downstream).
   const canvas = document.createElement('canvas');
-  canvas.width  = width;
+  canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const imageData = ctx.createImageData(width, height);
@@ -109,14 +102,16 @@ export function generateMaskFromTexture(src, opts = {}) {
     method,
     blueRatio,
     threshold,
+    warning,
   };
 }
 
-/** Approximate percentile via Float32Array sort. O(n log n) but n caps
- *  at MAX_OUT_DIM² = ~1 M pixels in our pipeline — fast enough. */
-function percentile(arr, p) {
-  const sorted = Array.from(arr).sort((a, b) => a - b);
-  const idx = Math.min(sorted.length - 1,
-                       Math.max(0, Math.floor(p * sorted.length)));
-  return sorted[idx];
+function histogramPercentile(hist, total, p) {
+  const target = Math.max(1, Math.floor(p * total));
+  let acc = 0;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc >= target) return v;
+  }
+  return 255;
 }

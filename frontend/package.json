@@ -1,13 +1,14 @@
 {
   "name": "where-is-nemo-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Interactive 3D Nemo Point finder using Three.js + Web Workers",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview --port 4173"
+    "preview": "vite preview --port 4173",
+    "test": "node --test src/*.test.js"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.2.9",
@@ -16,6 +17,6 @@
     "three": "^0.169.0"
   },
   "devDependencies": {
-    "vite": "^5.4.8"
+    "vite": "^6.4.6"
   }
 }
