@@ -4,52 +4,69 @@
 // origin, which is what the privacy claim in the README promises).
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/fraunces/opsz.css';
-import '@fontsource-variable/fraunces/opsz-italic.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 
 import './style.css';
 import { createScene } from './scene.js';
-import { setupUI }     from './ui.js';
+import {
+  setupUI, worldLabel, poleTitle, formatKm, formatLat, formatLon,
+} from './ui.js';
 import {
   fetchPlanets, fetchPlanetById, searchExoplanets, loadMaskImageData,
 } from './planets.js';
 import { generateExoplanetVisuals } from './exoplanet-procedural.js';
 import { generateMaskFromTexture }   from './mask-generator.js';
 
-const canvas = document.getElementById('scene');
-const sceneApi = createScene(canvas);
+const MASK_WIDTH = 720;        // resolution the solver works at
+
+const sceneApi = createScene(document.getElementById('scene'));
 const ui = setupUI({
-  onPlanetChange: (id) => loadPlanet(id),
-  onCustomMask:   (maskFile, texFile, params) =>
-                    loadCustomFromFile(maskFile, texFile, params),
-  onCalculate:    () => startCalculation(),
-  onCancel:       () => cancelCalculation(),
-  onExoSearch:    (q) => searchExoplanets(q),
-  onExoPick:      (p) => loadExoplanet(p),
+  onPlanetChange:    (id) => loadPlanet(id).catch(reportLoadError),
+  onCustomMask:      (maskFile, texFile, params) =>
+                       loadCustomFromFile(maskFile, texFile, params),
+  onCalculate:       () => startCalculation(),
+  onCancel:          () => cancelCalculation(),
+  onExoSearch:       (q) => searchExoplanets(q),
+  onExoPick:         (p) => loadExoplanet(p).catch(reportLoadError),
   // Slider drives the mask↔texture blend uniform directly. Three.js is
   // responsible for re-rendering on the next frame; we just push the value.
-  onMaskMix:      (v) => sceneApi.setMaskMix(v),
-  // Mode changes reset the "run" URL flag — a share link should only
-  // auto-run the exact body+mode combination it was copied from.
-  onModeChange:   () => { hasRunOnCurrent = false; updateUrl(); },
+  onMaskMix:         (v) => sceneApi.setMaskMix(v),
+  onModeChange:      () => handleModeChange(),
+  onFocusPole:       (index) => focusPole(index),
+  onGraticuleToggle: (on) => sceneApi.setGraticuleVisible(on),
+  onExportSnapshot:  (index) => exportSnapshot(index),
 });
 
 // === State ===
 let activePlanet  = null;
 let activeMaskUrl = null;
-let activeMaskCachedData = null;
-let worker = null;
+// Pooled masks, one per mode: Nemo max-pools (keeps small islands), Anti-Nemo
+// min-pools (keeps narrow inlets). Replaced as a whole on every world change,
+// so a slow load can only ever write into the cache of its own world.
+let activeMaskCache = emptyMaskCache();
+let planetReady = Promise.resolve();   // settles once the world is in the scene
+let loadSeq = 0;                 // newest world change; older ones give up
+let runSeq  = 0;                 // newest search; same idea
+let worker  = null;
+let isSearching = false;
 let lastPhase = 'idle';          // last phase reported by the worker
 let hasRunOnCurrent = false;     // true once a search ran on this body+mode
+let lastResult = null;
+let lastRunnerUps = [];
+let lastResultMode = 'nemo';
+
+function emptyMaskCache() {
+  return { nemo: null, 'anti-nemo': null };
+}
 
 // === Init ===
 init().catch((err) => {
-  console.error(err);
-  ui.setPlanetSubtitle('Error: ' + err.message);
+  reportLoadError(err);
+  ui.setBodyMessage('No world loaded');
+  ui.reveal();
 });
 
 async function init() {
-  ui.setPlanetSubtitle('Loading catalogue…');
   const planets = await fetchPlanets();
   ui.setPlanetCatalog(planets);
 
@@ -68,9 +85,12 @@ async function init() {
     loaded = true;
   }
   if (!loaded) await loadPlanet(planets[0].id);
+  ui.reveal();
 
-  if (modeParam === 'anti-nemo') ui.setMode('anti-nemo');
-  ui.setProgress(0, 'idle');
+  if (modeParam === 'anti-nemo') {
+    ui.setMode('anti-nemo');
+    updateUrl();
+  }
 
   if (autoRun) startCalculation();
 
@@ -91,6 +111,11 @@ async function tryLoadSharedExoplanet(name) {
   } catch {
     return false;   // offline / API down → fall back to the default body
   }
+}
+
+function reportLoadError(err) {
+  console.error(err);
+  ui.notify('That world didn’t load. Check your connection and try again.', { tone: 'error' });
 }
 
 // --- URL state (replaceState — never pollutes the back button) ---
@@ -118,46 +143,47 @@ function registerServiceWorker() {
   });
 }
 
-// === Catalogue planets ===
+// === Changing worlds ===
 async function loadPlanet(planetId) {
-  ui.setPlanetSubtitle('Loading…');
+  const seq = ++loadSeq;
   const p = await fetchPlanetById(planetId);
-  await usePlanet(p);
+  await usePlanet(p, seq);
 }
 
-async function usePlanet(p) {
+/**
+ * Puts a world on screen. `seq` is the ticket taken when the change was
+ * requested; if a newer one exists by the time any step finishes, this load
+ * stops there. Returns true if the world actually made it to the screen.
+ */
+async function usePlanet(p, seq = ++loadSeq) {
+  if (seq !== loadSeq) return false;
   // Kill any in-flight calculation FIRST. Without this, a worker started
   // on the previous planet keeps posting and its 'done' would be rendered
   // onto the new planet — wrong result, wrong circle radius.
-  if (worker) {
-    worker.terminate();
-    worker = null;
-  }
-  ui.setCalculating(false);
+  stopWork();
 
-  activePlanet         = p;
-  activeMaskUrl        = p.mask;
-  activeMaskCachedData = null;
-  hasRunOnCurrent      = false;
-  ui.setActivePlanet(p.id);
-  ui.setPlanetSubtitle(`${p.displayName || p.name} · R = ${p.radiusKm} km`);
-  ui.setPlanetDescription(p.description || '');
-  ui.setLatLon(NaN, NaN);
-  ui.setNemoRadius(null);
-  ui.showResult(null);
-  ui.setProgress(0, 'idle');
+  const isEpochStep = activePlanet?.epochMa != null && p.epochMa != null;
+  activePlanet    = p;
+  activeMaskUrl   = p.mask;
+  activeMaskCache = emptyMaskCache();
+  hasRunOnCurrent = false;
+  ui.notify(null);
+  ui.setActivePlanet(p);
+  ui.setBodyInfo(p);
   // Anti-Nemo is only meaningful for bodies with real liquid. Catalogue
-  // planets carry an explicit `hasLiquid` flag; custom and exoplanet
-  // builds default to "available" since the user chooses what the mask
-  // means. We let ui.js handle the implicit demotion to 'nemo' when
-  // Anti-Nemo becomes unavailable.
-  const liquid = p.hasLiquid !== false;     // undefined → true
-  ui.setAntiNemoAvailable(liquid);
-  // Reset the slider to the visual texture on planet change — switching
-  // bodies with the mask half-revealed is jarring.
-  ui.setMaskMix(0);
+  // planets carry an explicit `hasLiquid` flag; custom and exoplanet builds
+  // default to "available" since the user chooses what the mask means.
+  ui.setAntiNemoAvailable(p.hasLiquid !== false);
   updateUrl();
-  await sceneApi.setPlanet(p);
+
+  // The scene choreographs the change itself: epochs sweep in place, other
+  // worlds fly in. Epochs keep the mask blend so coastlines can be compared;
+  // anywhere else, arriving with the mask half-revealed is jarring.
+  planetReady = sceneApi.setPlanet(p);
+  await planetReady;
+  if (seq !== loadSeq) return false;
+  ui.setMaskMix(isEpochStep ? ui.getMaskMix() : 0);
+  return true;
 }
 
 // === Custom planet upload (explicit FileReader flow) ===
@@ -189,10 +215,10 @@ const ROTATION_DEFAULT = 24;
  *
  * Either `maskFile` or `texFile` is required (or both). If only the
  * texture is provided, a B/W mask is auto-generated from it via the
- * mask-generator module — its resolution matches the texture's, and
- * the detection method (blue / luma) is reported back to the user.
+ * mask-generator module, and the detection method (blue / luma) is
+ * reported back to the user.
  *
- * @param {File|null} maskFile  Optional B/W mask PNG (preferred for accuracy).
+ * @param {File|null} maskFile  Optional B/W mask (preferred for accuracy).
  * @param {File|null} texFile   Optional colour texture; used as visual,
  *                              and as the source of an auto mask when
  *                              maskFile is absent.
@@ -200,87 +226,69 @@ const ROTATION_DEFAULT = 24;
  */
 async function loadCustomFromFile(maskFile, texFile = null, params = {}) {
   if (!maskFile && !texFile) return;
+  const seq = ++loadSeq;
+  ui.setUploadWarning(null);
   try {
     if (maskFile) validateUploadOrThrow(maskFile);
     if (texFile)  validateUploadOrThrow(texFile);
 
-    ui.setUploadWarning(null);
-    ui.setPlanetSubtitle('Processing image…');
-
-    let maskImageData;     // ImageData used by the worker
-    let maskDataUrl;       // mask shown by the surface-view slider
-    let textureDataUrl;    // diffuse map on the sphere
-    let autoMaskInfo = null;     // { method, blueRatio, threshold } if auto-generated
-
-    if (maskFile) {
-      // Explicit user mask. If a separate texture is provided, it becomes
-      // the visual; otherwise the mask doubles as the visual (legacy
-      // behaviour preserved for back-compat).
-      const mask = await readFileToImageData(maskFile);
-      maskImageData = mask.imageData;
-      maskDataUrl   = mask.dataUrl;
-      if (texFile) {
-        const tex = await readFileToImageData(texFile);
-        textureDataUrl = tex.dataUrl;
-      } else {
-        textureDataUrl = mask.dataUrl;
-      }
-    } else {
-      // Texture only → auto-generate the mask from the texture itself.
-      const tex = await readFileToImageData(texFile);
-      textureDataUrl = tex.dataUrl;
-      const generated = generateMaskFromTexture(tex.imageData);
-      maskImageData = generated.imageData;
-      maskDataUrl   = generated.dataUrl;
-      autoMaskInfo  = {
-        method: generated.method,
-        blueRatio: generated.blueRatio,
-        threshold: generated.threshold,
-      };
-    }
+    const mask    = maskFile ? await readFileToImageData(maskFile) : null;
+    const texture = texFile  ? await readFileToImageData(texFile)  : null;
+    // Texture only → derive the mask from the texture itself.
+    const generated = mask ? null : generateMaskFromTexture(texture.imageData);
 
     // Equirectangular maps are 2:1 — anything else is probably a sphere
     // render, a screenshot or a square texture, and the algorithm will
     // misread every pixel's (lat, lon). Warn, but don't block: the user
     // may know what they're doing (e.g. a slightly cropped map).
-    warnIfNotEquirectangular(maskImageData);
+    const warnings = [
+      equirectangularWarning(mask || texture),
+      generated?.warning,
+    ].filter(Boolean);
 
-    const sourceName = (maskFile || texFile).name;
-    const displayName = sanitiseDisplayName(params.name || sourceName);
-    const radiusKm    = clampNumber(
+    const displayName = sanitiseDisplayName(params.name || (maskFile || texFile).name);
+    const radiusKm = clampNumber(
       params.radiusKm, RADIUS_DEFAULT, RADIUS_MIN_KM, RADIUS_MAX_KM,
     );
     const rotationPeriodH = clampNumber(
       params.rotationPeriodH, ROTATION_DEFAULT, ROTATION_MIN_H, ROTATION_MAX_H,
     );
+    const method = !generated ? null
+      : generated.method === 'blue' ? 'blue water'
+      : `darkest areas, below ${generated.threshold.toFixed(0)} of 255`;
 
-    const custom = {
+    // The full mask goes to the shader. The solver's copy is left to
+    // startCalculation(), which pools it exactly like a catalogue world's.
+    const shown = await usePlanet({
       id: '__custom__',
       name: 'Custom planet',
+      shortName: displayName,
       displayName,
       radiusKm,
       rotationPeriodH,
-      texture: textureDataUrl,
-      mask:    maskDataUrl,
-    };
-    activeMaskCachedData = maskImageData;
-    await usePlanet(custom);
-    activeMaskCachedData = maskImageData;        // usePlanet would have reset it
+      texture: (texture || mask).dataUrl,
+      mask:    (mask || generated).dataUrl,
+      description: generated
+        ? 'Your map. The mask was derived from its colours, so check it before trusting the result.'
+        : 'Your map, searched with the mask you provided.',
+      facts: [
+        ['Day length', `${rotationPeriodH} h`],
+        ['Mask', method ? `Auto: ${method}` : 'Uploaded'],
+      ],
+    }, seq);
+    if (!shown) return;
 
-    // Tell the user how the mask was derived. The slider lets them
-    // sanity-check it immediately.
-    if (autoMaskInfo) {
-      const methodLabel = autoMaskInfo.method === 'blue'
-        ? 'blue-water detection'
-        : `luma threshold @ ${autoMaskInfo.threshold.toFixed(0)}`;
-      ui.setPlanetSubtitle(
-        `${displayName} · R = ${radiusKm} km · auto mask (${methodLabel})`
-      );
+    if (warnings.length) {
+      ui.setUploadWarning(warnings.join(' '));     // drawer stays open to show it
+      return;
+    }
+    ui.closeDrawer();
+    if (generated) {
+      ui.notify('Mask derived from your texture. Slide Map to Mask to check it.');
     }
   } catch (e) {
     console.warn('[upload]', e);
-    ui.setPlanetSubtitle('Could not load image: ' + e.message);
-    ui.showResult(null);
+    if (seq === loadSeq) ui.setUploadWarning(e.message);
   }
 }
 
@@ -290,16 +298,11 @@ function clampNumber(value, fallback, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
 
-/** Warn (non-blocking) when an upload doesn't look like a 2:1 equirect map. */
-function warnIfNotEquirectangular({ width, height }) {
-  const ratio = width / (2 * height);
-  if (Math.abs(ratio - 1) > 0.05) {
-    ui.setUploadWarning(
-      `This image is ${width}×${height} (${(width / height).toFixed(2)}:1) — ` +
-      `an equirectangular map should be 2:1. Sphere renders, screenshots ` +
-      `or square textures will give wrong results.`
-    );
-  }
+/** Warning text when an upload doesn't look like a 2:1 equirect map, or null. */
+function equirectangularWarning({ width, height }) {
+  if (Math.abs(width / (2 * height) - 1) <= 0.05) return null;
+  return `This image is ${width} × ${height}, but a flat world map should be twice ` +
+    `as wide as it is tall. The world was built anyway; expect wrong distances.`;
 }
 
 /** Validate the File object up-front. Throws on rejection. */
@@ -383,7 +386,8 @@ function readFileToImageData(file, maxSize = MAX_OUT_DIM) {
           if (!ctx) throw new Error('Canvas 2D context unavailable');
           ctx.drawImage(img, 0, 0, w, h);
           const imageData = ctx.getImageData(0, 0, w, h);
-          resolve({ dataUrl, imageData });
+          // width/height are the original ones, for messages.
+          resolve({ dataUrl, imageData, width: sw, height: sh });
         } catch (drawErr) {
           reject(drawErr instanceof Error ? drawErr : new Error(String(drawErr)));
         }
@@ -402,9 +406,16 @@ async function loadExoplanet(planet) {
   // No real surface maps exist for exoplanets — we synthesise one
   // (procedural, seeded by name) so each one gets a distinctive look
   // tied to its temperature and radius.
+  const seq = ++loadSeq;
   const radius = planet.radiusKm
     || (planet.radiusEarth ? planet.radiusEarth * 6371 : 6371);
+
+  // Synthesis blocks the main thread for a moment: let the notice paint.
+  ui.notify(`Synthesising terrain for ${planet.name}…`, { sticky: true });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  if (seq !== loadSeq) return;
   const visuals = generateExoplanetVisuals(planet);
+
   await usePlanet({
     id: `exo:${planet.name}`,
     name: planet.name,
@@ -412,75 +423,106 @@ async function loadExoplanet(planet) {
     radiusKm: radius,
     texture: visuals.textureDataUrl,
     mask:    visuals.maskDataUrl,
+    atmosphere: visuals.atmosphere,
+    rings:      visuals.rings,
     rotationPeriodH: 24,
-  });
-  const meta = [
-    planet.radiusEarth ? `R = ${planet.radiusEarth.toFixed(2)} R⊕` : null,
-    planet.eqTempK     ? `T = ${planet.eqTempK.toFixed(0)} K`      : null,
-    planet.discoveryYear,
-  ].filter(Boolean).join(' · ');
-  ui.setPlanetSubtitle(
-    `${planet.name}${meta ? ' · ' + meta : ''} · procedural (${visuals.type})`
-  );
+    description:
+      'A real planet with an invented surface. Its size and temperature set the style; the terrain, and so the pole, are fictional.',
+    facts: [
+      planet.eqTempK       ? ['Temperature', `${Number(planet.eqTempK).toFixed(0)} K`] : null,
+      planet.discoveryYear ? ['Discovered', planet.discoveryYear]                      : null,
+      ['Generated as', visuals.type.replace('-', ' ')],
+    ].filter(Boolean),
+  }, seq);
 }
 
 // === Nemo calculation ===
+
+/** Kills the worker, drops the current result and returns the UI to idle. */
+function stopWork() {
+  runSeq++;
+  worker?.terminate();
+  worker = null;
+  isSearching = false;
+  lastResult = null;
+  lastRunnerUps = [];
+  ui.setCalculating(false);
+  ui.setProgress(0, 'idle');
+  ui.clearResult();
+}
+
+/** The result belongs to the mode it was computed in, so it goes too. */
+function handleModeChange() {
+  stopWork();
+  hasRunOnCurrent = false;
+  sceneApi.endCalculation();
+  updateUrl();
+}
+
 async function startCalculation() {
   if (!activePlanet) return;
   if (!activeMaskUrl) {
-    ui.setPlanetSubtitle('No mask configured for this body.');
+    ui.notify('This world has no search map.', { tone: 'error' });
     return;
   }
 
+  stopWork();
+  // Read once: toggling a control mid-run can't corrupt this search.
+  const run     = runSeq;
+  const planet  = activePlanet;
+  const mode    = ui.getMode();
+  const instant = ui.isInstantMode();
+  const cache   = activeMaskCache;
+
+  isSearching = true;
   lastPhase = 'extract';
   hasRunOnCurrent = true;
   updateUrl();
 
+  ui.notify(null);
   ui.setCalculating(true);
+  ui.showScan();
+  ui.setProgress(0, 'extract', planet.hasLiquid !== false);
   ui.announce('Search started.');
-  ui.showResult(null);
-  ui.setProgress(0, 'extract');
-  // Auto-collapse the Mission Control panel so the planet takes the screen
-  // during the search. The user can re-open it with the chevron in the
-  // panel header. (On desktop the class has no visual effect.)
-  ui.setPanelCollapsed(true);
-  // Cosmetic: flash the mode's fish for a few seconds. Clownfish for
-  // Nemo, blue tang for Anti-Nemo. Pure Easter egg.
-  ui.flashFish(ui.getMode());
-  sceneApi.beginCalculation();
+  // Small screens: fold the options away so the planet gets the space.
+  ui.collapseDock();
+  if (!instant) ui.maybeReleaseFish();
 
-  if (!activeMaskCachedData) {
-    try {
-      activeMaskCachedData = await loadMaskImageData(activeMaskUrl, 480);
-    } catch (e) {
-      ui.setCalculating(false);
-      ui.setPlanetSubtitle('Could not load mask: ' + e.message);
-      return;
-    }
+  try {
+    // A search can be started while the world is still loading.
+    await planetReady;
+    cache[mode] ??= await loadMaskImageData(
+      activeMaskUrl, MASK_WIDTH, mode === 'anti-nemo' ? 'min' : 'max',
+    );
+  } catch (e) {
+    if (run === runSeq) failSearch(e);
+    return;
   }
-  const { data, width, height } = activeMaskCachedData;
+  if (run !== runSeq) return;
+  sceneApi.beginCalculation(mode);
 
-  if (worker) worker.terminate();
-  worker = new Worker(new URL('./nemo.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (e) => handleWorkerMessage(e.data);
-  worker.onerror   = (e) => {
-    ui.setCalculating(false);
-    ui.setPlanetSubtitle('Worker error: ' + (e.message || 'unknown'));
+  const { data, width, height } = cache[mode];
+  const search = new Worker(new URL('./nemo.worker.js', import.meta.url), { type: 'module' });
+  worker = search;
+  // Messages already queued when a worker is terminated can still arrive.
+  search.onmessage = (e) => {
+    if (search === worker) handleWorkerMessage(e.data, { planet, mode, maskWidth: width });
+  };
+  search.onerror = (e) => {
+    if (search === worker) failSearch(new Error(e.message || 'worker error'));
   };
 
   const copy = new Uint8ClampedArray(data);
-  worker.postMessage(
+  search.postMessage(
     {
       type: 'start',
       maskData: copy,
       width, height,
-      radiusKm: activePlanet.radiusKm,
+      radiusKm: planet.radiusKm,
       threshold: 128,
       oceanIsBlack: true,
-      // Read the mode at start-time so toggling it mid-run can't corrupt
-      // the active calculation (the slider/toggle stay clickable but the
-      // worker only sees what was sent at postMessage).
-      mode: ui.getMode(),
+      mode,
+      instant,
     },
     [copy.buffer],
   );
@@ -488,13 +530,25 @@ async function startCalculation() {
 
 /** Stop a running search: kill the worker, restore the idle UI. */
 function cancelCalculation() {
-  if (!worker) return;
-  worker.terminate();
-  worker = null;
-  ui.setCalculating(false);
-  ui.setProgress(0, 'stopped');
+  if (!isSearching) return;
+  stopWork();
+  hasRunOnCurrent = false;
+  updateUrl();
   ui.announce('Search stopped.');
   sceneApi.endCalculation();
+}
+
+function failSearch(err) {
+  console.error('[search]', err);
+  stopWork();
+  sceneApi.endCalculation();
+  ui.notify('The search failed. Try running it again.', { tone: 'error' });
+}
+
+/** The worker has nothing left to say; free its memory. */
+function retireWorker() {
+  worker?.terminate();
+  worker = null;
 }
 
 /**
@@ -502,44 +556,39 @@ function cancelCalculation() {
  * (the paleogeographic epochs use continental positions that no longer
  * match today's coordinates, and other bodies obviously aren't mapped).
  */
-function mapUrlFor(planet, best) {
-  if (!planet || planet.id !== 'earth' || !best) return null;
-  const lat = best.lat.toFixed(4);
-  const lon = best.lon.toFixed(4);
+function mapUrlFor(planet, pole) {
+  if (!planet || planet.id !== 'earth' || !pole) return null;
+  const lat = pole.lat.toFixed(4);
+  const lon = pole.lon.toFixed(4);
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=4/${lat}/${lon}`;
 }
 
-function handleWorkerMessage(msg) {
+function handleWorkerMessage(msg, { planet, mode, maskWidth }) {
+  const liquid = planet.hasLiquid !== false;
   switch (msg.type) {
     case 'phase':
       lastPhase = msg.phase;
+      // Runner-ups are computed after 'done', behind the result card.
+      if (msg.phase === 'runnerups') break;
       // 'refine' keeps the bar high instead of snapping back to zero
-      // (the scan already reached 100%); 'runnerups' happens after 'done'
-      // so the bar stays full.
-      ui.setProgress(
-        msg.phase === 'refine' ? 0.95 : msg.phase === 'runnerups' ? 1.0 : 0,
-        msg.phase,
-      );
+      // (the scan already reached 100%).
+      ui.setProgress(msg.phase === 'refine' ? 0.95 : 0, msg.phase, liquid);
       break;
 
     case 'progress':
-      ui.setProgress(msg.pct, 'scan');
-      if (msg.current) {
-        ui.setLatLon(msg.current.lat, msg.current.lon);
-      }
-      if (msg.samples && msg.samples.length) {
+      ui.setProgress(msg.pct * 0.95, 'scan', liquid);
+      if (msg.current) ui.setLatLon(msg.current.lat, msg.current.lon);
+      if (msg.samples?.length) {
         for (const s of msg.samples) sceneApi.updateCurrent(s);
       } else if (msg.current) {
         sceneApi.updateCurrent(msg.current);
       }
-      if (msg.best && msg.best.d > 0) {
-        ui.setNemoRadius(msg.best.d);
-      }
+      if (msg.best?.d > 0) ui.setNemoRadius(msg.best.d);
       break;
 
     case 'best':
       if (lastPhase === 'refine' && msg.pct) {
-        ui.setProgress(Math.min(msg.pct, 0.99), 'refine');
+        ui.setProgress(Math.min(msg.pct, 0.99), 'refine', liquid);
       }
       ui.setNemoRadius(msg.best.d);
       ui.setLatLon(msg.best.lat, msg.best.lon);
@@ -547,32 +596,177 @@ function handleWorkerMessage(msg) {
       break;
 
     case 'done':
-      ui.setProgress(1.0, 'done');
+      isSearching = false;
+      ui.setProgress(1, 'done', liquid);
       ui.setCalculating(false);
-      ui.showResult(msg.best, { mapUrl: mapUrlFor(activePlanet, msg.best) });
-      ui.setNemoRadius(msg.best.d);
-      ui.setLatLon(msg.best.lat, msg.best.lon);
+      if (msg.best.note) {
+        // Degenerate map (all land or all water): there is no pole to show,
+        // and the worker exits without sending runner-ups.
+        stopWork();
+        sceneApi.endCalculation();
+        const text = msg.best.note === 'No boundary pixels'
+          ? 'This map has no coastline, so every point is equally remote.'
+          : 'This map has nothing to search in this mode.';
+        ui.notify(text, { tone: 'error' });
+        ui.announce(text);
+        break;
+      }
+      lastResult = msg.best;
+      lastResultMode = mode;
+      ui.showResult(msg.best, { planet, mode, maskWidth, mapUrlFor });
       ui.announce(
         `Search complete. Result at ${msg.best.lat.toFixed(2)} degrees, ` +
         `${msg.best.lon.toFixed(2)} degrees, ` +
         `${msg.best.d.toFixed(0)} kilometres from the nearest boundary.`
       );
-      sceneApi.revealFinal(msg.best, activePlanet.radiusKm);
+      sceneApi.revealFinal(msg.best, planet.radiusKm);
       break;
 
     // Arrives a moment after 'done' — the worker keeps computing the
     // secondary poles in the background while the main marker is shown.
     case 'runnerups':
-      ui.setProgress(1.0, 'done');
-      if (msg.runnerUps && msg.runnerUps.length) {
+      retireWorker();
+      if (msg.runnerUps?.length) {
+        lastRunnerUps = msg.runnerUps;
         ui.showRunnerUps(msg.runnerUps);
-        sceneApi.showRunnerUps(msg.runnerUps, activePlanet.radiusKm);
+        sceneApi.showRunnerUps(msg.runnerUps, planet.radiusKm);
       }
       break;
 
     case 'error':
-      ui.setCalculating(false);
-      ui.setPlanetSubtitle('Worker error: ' + msg.message);
+      failSearch(new Error(msg.message));
       break;
   }
 }
+
+// === Poles: 0 = primary, 1 and 2 = runner-ups ===
+function poleAt(index) {
+  return index === 0 ? lastResult : lastRunnerUps[index - 1];
+}
+
+function focusPole(index) {
+  const pole = poleAt(index);
+  if (!pole || !activePlanet) return;
+  sceneApi.focusPole(pole, activePlanet.radiusKm, { isPrimary: index === 0 });
+}
+
+// === Snapshot export ===
+
+/** Saves the current view as a PNG with a caption strip along the bottom. */
+async function exportSnapshot(index) {
+  const pole = poleAt(index);
+  const planet = activePlanet;
+  if (!pole || !planet) return;
+  const mode = lastResultMode;
+  try {
+    const shot = new Image();
+    shot.src = await sceneApi.captureSnapshot();
+    await shot.decode();
+    // Canvas text won't wait for a webfont the way the DOM does.
+    await Promise.all([
+      document.fonts.load('500 32px "Fraunces Variable"'),
+      document.fonts.load('400 16px "JetBrains Mono Variable"'),
+    ]);
+
+    const blob = await composeSnapshot(shot, {
+      world:    worldLabel(planet),
+      title:    poleTitle(mode, index),
+      position: `${formatLat(pole.lat)}  ${formatLon(pole.lon)}`,
+      distance: `${formatKm(pole.d)} km to the nearest ${planet.hasLiquid === false ? 'boundary' : 'coast'}`,
+      accent:   mode === 'anti-nemo' ? '#3ee6ff' : '#ff6347',
+    });
+
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `finding-nemo-${fileSlug(planet)}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  } catch (e) {
+    console.error('[snapshot]', e);
+    ui.notify('The image couldn’t be saved. Try again.', { tone: 'error' });
+  }
+}
+
+function fileSlug(planet) {
+  const source = planet.id === '__custom__' ? planet.displayName : planet.id;
+  return source.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'world';
+}
+
+function composeSnapshot(shot, { world, title, position, distance, accent }) {
+  const W = shot.naturalWidth, H = shot.naturalHeight;
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const ctx = out.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+  ctx.drawImage(shot, 0, 0);
+
+  const narrow = W < H;                        // phones: stack the two columns
+  const u = narrow ? W / 420 : Math.min(W / 1440, H / 810);   // layout unit
+  const pad = (narrow ? 22 : 40) * u;
+  const stripTop = H - (narrow ? 152 : 104) * u;
+
+  // Fade into the strip so stars and limb don't fight the text.
+  // Alpha follows a smoothstep: a straight ramp leaves a visible edge.
+  const fadeTop = stripTop - 130 * u;
+  const fade = ctx.createLinearGradient(0, fadeTop, 0, H);
+  for (let t = 0; t <= 1; t += 0.1) {
+    fade.addColorStop(t, `rgba(4, 6, 11, ${(0.95 * t * t * (3 - 2 * t)).toFixed(3)})`);
+  }
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, fadeTop, W, H - fadeTop);
+
+  const text = (value, x, y, font, color, align = 'left') => {
+    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
+    ctx.fillText(value, x, y);
+  };
+  const serif = (px) => `500 ${px * u}px "Fraunces Variable", Georgia, serif`;
+  const mono  = (px) => `400 ${px * u}px "JetBrains Mono Variable", monospace`;
+  const FG = '#e9f0fa', MUTE = 'rgba(220, 232, 248, 0.62)';
+
+  // Hairline, with a short accent segment above the title.
+  ctx.fillStyle = 'rgba(220, 232, 248, 0.2)';
+  ctx.fillRect(pad, stripTop, W - pad * 2, Math.max(1, u));
+  ctx.fillStyle = accent;
+  ctx.fillRect(pad, stripTop - u * 0.5, 46 * u, 2 * u);
+
+  text(world, pad, stripTop + 42 * u, serif(28), FG);
+  text(title, pad, stripTop + 68 * u, serif(16), accent);
+  if (narrow) {
+    text(position, pad, stripTop + 96 * u, mono(13), FG);
+    text(distance, pad, stripTop + 115 * u, mono(12), MUTE);
+    text('findingnemo.vercel.app', pad, stripTop + 136 * u, mono(10.5), MUTE);
+  } else {
+    text(position, W - pad, stripTop + 36 * u, mono(17), FG, 'right');
+    text(distance, W - pad, stripTop + 58 * u, mono(13), FG, 'right');
+    text('findingnemo.vercel.app', W - pad, stripTop + 80 * u, mono(12), MUTE, 'right');
+  }
+
+  return new Promise((resolve, reject) => {
+    out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG encoding failed'))), 'image/png');
+  });
+}
+
+// === Keyboard shortcuts ===
+const SHORTCUTS = {
+  ' ': () => (isSearching ? cancelCalculation() : startCalculation()),
+  m: () => ui.toggleMode(),
+  g: () => ui.toggleGraticule(),
+  v: () => ui.toggleSurface(),
+  i: () => ui.toggleInstant(),
+  f: () => ui.releaseFish(),
+  1: () => ui.focusPole(0),
+  2: () => ui.focusPole(1),
+  3: () => ui.focusPole(2),
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ui.isModalOpen()) return;
+  const target = e.target instanceof Element ? e.target : document.body;
+  if (target.closest('input, select, textarea')) return;
+  // Space already means "press" on a focused button or link.
+  if (e.key === ' ' && target.closest('button, a')) return;
+  const action = SHORTCUTS[e.key.toLowerCase()];
+  if (!action) return;
+  e.preventDefault();
+  action();
+});

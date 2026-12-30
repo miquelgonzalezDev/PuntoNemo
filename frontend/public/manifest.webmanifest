@@ -1,13 +1,13 @@
 {
   "name": "Finding Nemo — Planetary Pole of Inaccessibility",
   "short_name": "Nemo Point",
-  "description": "Interactive 3D calculator of the most remote point of 14 worlds — runs entirely in your browser.",
+  "description": "Interactive 3D calculator of the most remote point of 17 worlds — runs entirely in your browser.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#050507",
-  "theme_color": "#050507",
+  "background_color": "#04060b",
+  "theme_color": "#04060b",
   "icons": [
     {
       "src": "/icons/icon-192.png",

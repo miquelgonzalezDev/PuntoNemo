@@ -1,16 +1,31 @@
-// DOM bindings: panel, metrics, dropdown, exoplanet search, dismissible
-// disclaimer. Pure DOM manipulation — all business logic lives in main.js.
+// DOM bindings: top bar, epoch strip, dock, drawer, telemetry card, modal and
+// fish. Pure DOM manipulation — all business logic lives in main.js.
+//
+// Everything is built with textContent / createElement. Exoplanet names come
+// from a third-party API and file names from the user, so nothing here ever
+// touches innerHTML.
 
 const $ = (id) => document.getElementById(id);
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// localStorage can THROW on access in some contexts (Safari private mode
-// historically, Chrome with "block all cookies", sandboxed iframes). The
-// disclaimer persistence is a nicety — never let it take the app down.
-const storage = {
-  get(k)    { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* best effort */ } },
-  remove(k) { try { localStorage.removeItem(k); } catch { /* best effort */ } },
+const CUSTOM = '__custom__';
+const EXOPLANET = '__exoplanet__';
+const SOURCE_LABELS = {
+  [CUSTOM]: 'Custom map…',
+  [EXOPLANET]: 'NASA exoplanets…',
 };
+
+const FISH_PROBABILITY = 0.45;      // share of animated searches with a fish
+const NOTICE_MS = 6000;
+
+// Marginalia for the two famous poles of the modern Earth.
+const EARTH_NOTES = {
+  nemo:        'Closer to the ISS, about 400 km up, than to land.',
+  'anti-nemo': 'In Xinjiang, China. Bring your own water.',
+};
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const finePointer   = window.matchMedia('(pointer: fine)');
 
 export function setupUI({
   onPlanetChange,
@@ -21,536 +36,864 @@ export function setupUI({
   onExoPick,
   onMaskMix,
   onModeChange,
+  onFocusPole,
+  onGraticuleToggle,
+  onExportSnapshot,
 }) {
-  const select        = $('planet-select');
-  const calcBtn       = $('calc-btn');
-  const cancelBtn     = $('cancel-btn');
-  const customField   = $('custom-upload-field');
-  const customInput   = $('custom-mask');
-  const customTexture = $('custom-texture');
-  const customName    = $('custom-name');
-  const customRadius  = $('custom-radius');
-  const customRotation= $('custom-rotation');
-  const customLoadBtn = $('custom-load-btn');
-  const exoField      = $('exo-search-field');
-  const exoInput      = $('exo-search-input');
-  const exoResultsEl  = $('exo-search-results');
-  const disclaimer    = $('disclaimer');
-  const dismissBtn    = $('disclaimer-close');
-  const aboutOpen     = $('about-open');
-  const aboutClose    = $('about-close');
-  const aboutModal    = $('about-modal');
-  const panel         = $('mission-panel');
-  const panelToggle   = $('panel-toggle');
-  const maskSlider    = $('mask-slider');
-  const sliderLabelL  = document.querySelector('.slider-label-left');
-  const sliderLabelR  = document.querySelector('.slider-label-right');
-  const modeBtnNemo   = $('mode-btn-nemo');
-  const modeBtnAnti   = $('mode-btn-anti');
-  const modeHint      = $('mode-hint');
-  const resultTitle   = $('result-title');
+  // ====================================================================
+  // How it works (modal; focus is trapped inside while open)
+  // ====================================================================
+  const aboutModal = $('about-modal');
+  const aboutClose = $('about-close');
+  let modalOpener = null;
 
-  // Static text shown for each mode, depending on availability. Kept here
-  // so the strings are easy to audit and the DOM stays purely declarative.
-  const MODE_HINTS = {
-    nemo:     'Pole of inaccessibility on the ocean.',
-    'anti-nemo': 'Continental pole of inaccessibility (land farthest from any coast).',
-    'anti-nemo-disabled':
-      'Disabled — this body has no real ocean, only an elevation/albedo proxy.',
-  };
-
-  // Local copy of state so the toggle and slider can react to planet
-  // changes (e.g. Anti-Nemo becomes unavailable when switching to Mars).
-  let currentMode    = 'nemo';
-  let antiAvailable  = true;
-
-  // -- Dismissible disclaimer (persisted in localStorage). Key is versioned
-  //    so that bumping it shows the disclaimer again to old users.
-  const DISMISS_KEY = 'nemo:disclaimer-v3:hidden';
-  // Also clean up older keys to avoid littering localStorage forever
-  for (const k of ['nemo:disclaimer:hidden', 'nemo:disclaimer-v2:hidden']) {
-    storage.remove(k);
+  function setAboutOpen(open, opener = null) {
+    aboutModal.inert = !open;
+    aboutModal.classList.toggle('is-open', open);
+    if (open) {
+      setBodyCardOpen(false);
+      aboutModal.querySelector('.modal-body').scrollTop = 0;
+      modalOpener = opener;
+      aboutClose.focus();
+    } else {
+      // Only keyboard users need focus handed back; after a mouse click it
+      // would leave Space bound to the opener instead of the search.
+      modalOpener?.focus();
+      modalOpener = null;
+    }
   }
-  if (storage.get(DISMISS_KEY) === '1') {
-    disclaimer?.classList.add('hidden');
-  }
-  dismissBtn?.addEventListener('click', () => {
-    disclaimer?.classList.add('hidden');
-    storage.set(DISMISS_KEY, '1');
+  const isModalOpen = () => aboutModal.classList.contains('is-open');
+
+  $('about-open').addEventListener('click', (e) => {
+    setAboutOpen(true, e.detail === 0 ? e.currentTarget : null);
+  });
+  aboutClose.addEventListener('click', () => setAboutOpen(false));
+  aboutModal.addEventListener('click', (e) => {
+    if (e.target === aboutModal) setAboutOpen(false);
   });
 
-  // -- About modal (focus is trapped inside while open; restored on close) --
-  let lastFocusedBeforeModal = null;
-  const showAbout = () => {
-    if (!aboutModal) return;
-    lastFocusedBeforeModal = document.activeElement;
-    aboutModal.hidden = false;
-    aboutClose?.focus();
-  };
-  const hideAbout = () => {
-    if (!aboutModal) return;
-    aboutModal.hidden = true;
-    // Return focus to wherever the user was (usually the opener button).
-    if (lastFocusedBeforeModal?.focus) lastFocusedBeforeModal.focus();
-    lastFocusedBeforeModal = null;
-  };
-  aboutOpen?.addEventListener('click', showAbout);
-  aboutClose?.addEventListener('click', hideAbout);
-  aboutModal?.addEventListener('click', (e) => {
-    // Close when clicking the backdrop (not the inner card)
-    if (e.target === aboutModal) hideAbout();
-  });
+  function trapFocus(e) {
+    const focusables = aboutModal.querySelectorAll('button, a[href]');
+    const first = focusables[0];
+    const last  = focusables[focusables.length - 1];
+    if (!aboutModal.contains(document.activeElement)) {
+      e.preventDefault(); first.focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  }
+
   document.addEventListener('keydown', (e) => {
-    if (!aboutModal || aboutModal.hidden) return;
-    if (e.key === 'Escape') { hideAbout(); return; }
-    // Focus trap: Tab cycles within the modal instead of escaping to the
-    // page underneath (which is visually inert but still focusable).
-    if (e.key === 'Tab') {
-      const focusables = aboutModal.querySelectorAll(
-        'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last  = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault(); last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault(); first.focus();
-      }
+    if (e.key === 'Tab' && isModalOpen()) { trapFocus(e); return; }
+    if (e.key !== 'Escape') return;
+    if (isModalOpen())            setAboutOpen(false);
+    else if (isDrawerOpen())      closeDrawer();
+    else                          setBodyCardOpen(false);
+  });
+
+  // A clicked button keeps focus, and Space would then press it again instead
+  // of starting the search. Keyboard activation (detail 0) keeps its focus.
+  document.addEventListener('click', (e) => {
+    if (e.detail > 0 && document.activeElement?.tagName === 'BUTTON') {
+      document.activeElement.blur();
     }
   });
 
-  // -- Mission Control collapse toggle (mobile UX) --
-  function setCollapsed(on) {
-    if (!panel) return;
-    panel.classList.toggle('collapsed', !!on);
-    panelToggle?.setAttribute('aria-expanded', on ? 'false' : 'true');
+  // ====================================================================
+  // Active world: pill + info card
+  // ====================================================================
+  const bodyToggle = $('body-toggle');
+  const bodyCard   = $('body-card');
+
+  function setBodyCardOpen(open) {
+    bodyToggle.setAttribute('aria-expanded', String(open));
+    bodyCard.classList.toggle('is-open', open);
+    bodyCard.inert = !open;
   }
-  panelToggle?.addEventListener('click', () => {
-    setCollapsed(!panel?.classList.contains('collapsed'));
+  bodyToggle.addEventListener('click', () => {
+    setBodyCardOpen(bodyToggle.getAttribute('aria-expanded') !== 'true');
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest?.('.body-anchor')) setBodyCardOpen(false);
   });
 
-  // -- Planet change --
+  function setBodyInfo(planet) {
+    const name = worldLabel(planet);
+    swapText($('body-name'), name);
+    swapText($('body-meta'), `R ${formatKm(planet.radiusKm)} km`);
+    const text = planet.description || '';
+    bodyToggle.title = text.split(/(?<=\.)\s/)[0];
+    $('body-card-name').textContent = name;
+    $('body-card-text').textContent = text;
+
+    const facts = [
+      ['Radius', `${formatKm(planet.radiusKm)} km`],
+      ...(planet.facts || [
+        ['Day length', formatHours(planet.rotationPeriodH)],
+        ['Boundary', planet.hasLiquid === false ? 'Terrain proxy' : 'Coastline'],
+      ]),
+    ];
+    const list = $('body-card-facts');
+    clearChildren(list);
+    for (const [label, value] of facts) {
+      const row = document.createElement('div');
+      row.append(textElement('dt', label), textElement('dd', value));
+      list.append(row);
+    }
+  }
+
+  // ====================================================================
+  // World selector + epoch strip
+  // ====================================================================
+  const select = $('planet-select');
+  const epochs = $('epochs');
+  const epochRow = epochs.querySelector('.epochs-row');
+  let activeOption = '';          // option matching the world on screen
+  let selectUsedPointer = false;
+
+  select.addEventListener('pointerdown', () => { selectUsedPointer = true; });
+  select.addEventListener('keydown',     () => { selectUsedPointer = false; });
   select.addEventListener('change', () => {
-    const v = select.value;
-    customField.hidden = v !== '__custom__';
-    exoField.hidden    = v !== '__exoplanet__';
-    if (v === '__custom__' || v === '__exoplanet__') return;
-    onPlanetChange && onPlanetChange(v);
+    const value = select.value;
+    // Hand the keyboard back to the shortcuts after a mouse pick.
+    if (selectUsedPointer) select.blur();
+    if (value === CUSTOM)         openDrawer('custom');
+    else if (value === EXOPLANET) openDrawer('exo');
+    else { closeDrawer(); onPlanetChange(value); }
   });
 
-  // -- Mask ↔ texture blend slider --
-  //    Input event fires on every drag tick, so the uniform updates frame
-  //    by frame. We additionally toggle a tiny active class on the labels
-  //    so the user gets visual feedback of which end is closer.
-  function applySlider(rawValue) {
-    const n01 = Math.max(0, Math.min(1, Number(rawValue) / 100));
-    sliderLabelL?.classList.toggle('active', n01 < 0.5);
-    sliderLabelR?.classList.toggle('active', n01 > 0.5);
-    onMaskMix && onMaskMix(n01);
-  }
-  maskSlider?.addEventListener('input', (e) => applySlider(e.target.value));
-  applySlider(maskSlider?.value ?? 0);
-
-  // -- Mode toggle (Nemo ↔ Anti-Nemo) --
-  function applyMode(nextMode, { silent = false } = {}) {
-    // Guard against picking Anti-Nemo when it's not allowed for this body.
-    if (nextMode === 'anti-nemo' && !antiAvailable) nextMode = 'nemo';
-    currentMode = nextMode;
-    modeBtnNemo?.classList.toggle('active', nextMode === 'nemo');
-    modeBtnAnti?.classList.toggle('active', nextMode === 'anti-nemo');
-    modeBtnNemo?.setAttribute('aria-selected', nextMode === 'nemo' ? 'true' : 'false');
-    modeBtnAnti?.setAttribute('aria-selected', nextMode === 'anti-nemo' ? 'true' : 'false');
-    // Global mode class on <body>: lets every chrome (dropdown highlights,
-    // fish popup) react to mode without each one wiring its own listener.
-    document.body.classList.toggle('mode-nemo', nextMode === 'nemo');
-    document.body.classList.toggle('mode-anti', nextMode === 'anti-nemo');
-    if (modeHint) {
-      modeHint.textContent =
-        !antiAvailable && nextMode === 'nemo'
-          ? MODE_HINTS['anti-nemo-disabled']
-          : MODE_HINTS[nextMode] || '';
-    }
-    if (resultTitle) {
-      resultTitle.textContent =
-        nextMode === 'anti-nemo' ? 'Anti-Nemo point' : 'Nemo point';
-    }
-    if (!silent && onModeChange) onModeChange(nextMode);
-  }
-  modeBtnNemo?.addEventListener('click', () => applyMode('nemo'));
-  modeBtnAnti?.addEventListener('click', () => {
-    if (modeBtnAnti.disabled) return;
-    applyMode('anti-nemo');
-  });
-
-  // -- Result actions: copy coordinates + open map --
-  const resultCopyBtn = $('result-copy');
-  const resultMapLink = $('result-map');
-  let currentResult = null;
-  let copyResetTimer = null;
-  resultCopyBtn?.addEventListener('click', async () => {
-    if (!currentResult) return;
-    const txt =
-      `${formatLat(currentResult.lat)}, ${formatLon(currentResult.lon)} ` +
-      `(${currentResult.lat.toFixed(4)}, ${currentResult.lon.toFixed(4)})`;
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(txt);
-      ok = true;
-    } catch { /* clipboard blocked (permissions / http) */ }
-    resultCopyBtn.textContent = ok ? 'Copied ✓' : 'Copy failed';
-    clearTimeout(copyResetTimer);
-    copyResetTimer = setTimeout(() => {
-      resultCopyBtn.textContent = 'Copy coords';
-    }, 1600);
-  });
-
-  // --- Custom planet builder ---
-  // Enable the "Build planet" button when EITHER a mask OR a texture is
-  // selected. main.js auto-generates a mask from the texture when no
-  // explicit mask is given (resolution = texture resolution).
-  function refreshCustomLoadState() {
-    if (!customLoadBtn) return;
-    const hasMask = !!customInput?.files?.length;
-    const hasTex  = !!customTexture?.files?.length;
-    customLoadBtn.disabled = !hasMask && !hasTex;
-  }
-  customInput?.addEventListener('change', refreshCustomLoadState);
-  customTexture?.addEventListener('change', refreshCustomLoadState);
-  // Clicking "Build planet" gathers every form value and the file(s)
-  // and hands them off to main.js. Either file is acceptable.
-  customLoadBtn?.addEventListener('click', () => {
-    const maskFile = customInput.files?.[0] || null;
-    const texFile  = customTexture?.files?.[0] || null;
-    if (!maskFile && !texFile) return;
-    if (!onCustomMask) return;
-    const params = {
-      name:          customName?.value.trim() || '',
-      radiusKm:      parseFloat(customRadius?.value),
-      rotationPeriodH: parseFloat(customRotation?.value),
+  function setPlanetCatalog(planets) {
+    clearChildren(select);
+    const past = planets.filter((p) => p.epochMa > 0).sort((a, b) => b.epochMa - a.epochMa);
+    const group = (label, options) => {
+      const el = document.createElement('optgroup');
+      el.label = label;
+      for (const [value, text] of options) {
+        const option = textElement('option', text);
+        option.value = value;
+        el.append(option);
+      }
+      select.append(el);
     };
-    onCustomMask(maskFile, texFile, params);
-  });
-  refreshCustomLoadState();
+    const named = (p) => [p.id, p.name];
+    group('Ocean and subsurface worlds',
+      planets.filter((p) => p.hasLiquid && !past.includes(p)).map(named));
+    group('Earth through deep time',
+      past.map((p) => [p.id, `${epochName(p)}, ${p.epochLabel}`]));
+    group('Proxy terrain worlds',
+      planets.filter((p) => !p.hasLiquid).map(named));
+    group('Bring your own', [
+      [CUSTOM, SOURCE_LABELS[CUSTOM]],
+      [EXOPLANET, SOURCE_LABELS[EXOPLANET]],
+    ]);
+    buildEpochStrip(planets);
+  }
 
-  calcBtn.addEventListener('click', () => {
-    if (onCalculate) onCalculate();
-  });
-  cancelBtn?.addEventListener('click', () => {
-    if (onCancel) onCancel();
+  function buildEpochStrip(planets) {
+    const stops = planets
+      .filter((p) => typeof p.epochMa === 'number')
+      .sort((a, b) => b.epochMa - a.epochMa);
+    epochs.style.setProperty('--count', stops.length);
+    for (const p of stops) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.id = p.id;
+      button.setAttribute('role', 'radio');
+      const label = textElement('span', p.epochLabel);
+      label.className = 'age';
+      button.append(label);
+      if (p.epochMa > 0) button.append(textElement('span', epochName(p)));
+      button.setAttribute('aria-label', p.epochMa > 0 ? `${epochName(p)}, ${p.epochLabel}` : 'Today');
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-checked') !== 'true') onPlanetChange(p.id);
+      });
+      epochRow.append(button);
+    }
+  }
+
+  epochs.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const buttons = [...epochs.querySelectorAll('button')];
+    const next = buttons[buttons.indexOf(document.activeElement) + step];
+    if (next) { next.focus(); next.click(); }
   });
 
-  // -- Exoplanet search with debounce --
+  function setActivePlanet(planet) {
+    activeOption = planet.id.startsWith('exo:') ? EXOPLANET : planet.id;
+    // A visiting world lends its name to its menu entry while it's on screen.
+    for (const source of [CUSTOM, EXOPLANET]) {
+      const option = select.querySelector(`option[value="${source}"]`);
+      if (option) option.textContent = source === activeOption ? worldLabel(planet) : SOURCE_LABELS[source];
+    }
+    // The drawer may still be open on "Custom map…"; closing it re-syncs.
+    if (!isDrawerOpen()) select.value = activeOption;
+
+    const buttons = [...epochs.querySelectorAll('button')];
+    const index = buttons.findIndex((b) => b.dataset.id === planet.id);
+    epochs.inert = index < 0;
+    document.body.classList.toggle('has-epochs', index >= 0);
+    if (index < 0) return;
+    epochs.style.setProperty('--index', index);
+    buttons.forEach((b, i) => {
+      b.setAttribute('aria-checked', String(i === index));
+      b.tabIndex = i === index ? 0 : -1;
+    });
+  }
+
+  // ====================================================================
+  // Drawer: custom map / exoplanet search
+  // ====================================================================
+  const drawer     = $('drawer');
+  const drawerOpen = $('drawer-open');
+  const tabs = {
+    custom: { tab: $('tab-custom'), pane: $('pane-custom') },
+    exo:    { tab: $('tab-exo'),    pane: $('pane-exo') },
+  };
+  let drawerOpener = null;
+
+  const isDrawerOpen = () => drawer.classList.contains('is-open');
+
+  function showPane(name) {
+    for (const [key, { tab, pane }] of Object.entries(tabs)) {
+      const active = key === name;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      pane.hidden = !active;
+    }
+  }
+
+  function openDrawer(name) {
+    showPane(name);
+    if (!isDrawerOpen()) drawerOpener = document.activeElement;
+    drawer.inert = false;
+    drawer.classList.add('is-open');
+    drawerOpen.setAttribute('aria-expanded', 'true');
+    // Don't pop up the on-screen keyboard before the user has read anything.
+    if (name === 'exo' && finePointer.matches) exoInput.focus();
+    else tabs[name].tab.focus();
+  }
+
+  function closeDrawer() {
+    if (!isDrawerOpen()) return;
+    const hadFocus = drawer.contains(document.activeElement);
+    drawer.classList.remove('is-open');
+    drawer.inert = true;
+    drawerOpen.setAttribute('aria-expanded', 'false');
+    if (activeOption) select.value = activeOption;
+    if (hadFocus && drawerOpener !== document.body) drawerOpener?.focus();
+    drawerOpener = null;
+  }
+
+  drawerOpen.addEventListener('click', () => {
+    if (isDrawerOpen()) closeDrawer();
+    else openDrawer(activeOption === EXOPLANET ? 'exo' : 'custom');
+  });
+  $('drawer-close').addEventListener('click', closeDrawer);
+  tabs.custom.tab.addEventListener('click', () => showPane('custom'));
+  tabs.exo.tab.addEventListener('click', () => showPane('exo'));
+  drawer.querySelector('[role="tablist"]').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const next = tabs.custom.pane.hidden ? 'custom' : 'exo';
+    showPane(next);
+    tabs[next].tab.focus();
+  });
+
+  // --- Custom map -----------------------------------------------------
+  // Either file is enough: main.js derives a mask from the texture when no
+  // explicit mask is given.
+  const customMask    = $('custom-mask');
+  const customTexture = $('custom-texture');
+  const customLoad    = $('custom-load-btn');
+
+  const refreshCustomLoad = () => {
+    for (const input of [customMask, customTexture]) {
+      const file = input.files[0];
+      input.parentElement.classList.toggle('has-file', !!file);
+      input.parentElement.querySelector('span').textContent = file?.name || 'or drop it here';
+    }
+    customLoad.disabled = !customMask.files.length && !customTexture.files.length;
+  };
+  customMask.addEventListener('change', refreshCustomLoad);
+  customTexture.addEventListener('change', refreshCustomLoad);
+  customLoad.addEventListener('click', async () => {
+    customLoad.disabled = true;
+    customLoad.textContent = 'Building…';
+    try {
+      await onCustomMask(customMask.files[0] || null, customTexture.files[0] || null, {
+        name:            $('custom-name').value.trim(),
+        radiusKm:        parseFloat($('custom-radius').value),
+        rotationPeriodH: parseFloat($('custom-rotation').value),
+      });
+    } finally {
+      customLoad.textContent = 'Build world';
+      refreshCustomLoad();
+    }
+  });
+  refreshCustomLoad();
+
+  // --- Exoplanet search, debounced ------------------------------------
   // `exoSeq` guards against out-of-order responses: a slow request that
   // resolves AFTER a newer one must not overwrite the newer results.
+  const exoInput   = $('exo-search-input');
+  const exoResults = $('exo-search-results');
   let exoTimer = null;
   let exoSeq = 0;
+
   exoInput.addEventListener('input', () => {
     clearTimeout(exoTimer);
-    const q = exoInput.value.trim();
-    if (q.length < 2) { exoSeq++; clearChildren(exoResultsEl); return; }
+    const seq = ++exoSeq;
+    const query = exoInput.value.trim();
+    if (query.length < 2) { clearChildren(exoResults); return; }
     exoTimer = setTimeout(async () => {
-      const seq = ++exoSeq;
+      showExoStatus('Searching…');
       try {
-        replaceWithStatusMessage(exoResultsEl, 'Searching…');
-        const data = await onExoSearch(q);
-        if (seq !== exoSeq) return;   // a newer search superseded this one
-        renderExoResults(exoResultsEl, data.results, (p) => {
-          onExoPick && onExoPick(p);
-          // Close the results list and clear input after a successful pick
-          clearChildren(exoResultsEl);
-          exoInput.value = '';
-        });
-      } catch (e) {
-        if (seq !== exoSeq) return;
-        // XSS-safe: never interpolate e.message into innerHTML
-        replaceWithStatusMessage(exoResultsEl, `Error: ${e.message}`);
+        const data = await onExoSearch(query);
+        if (seq === exoSeq) renderExoResults(data.results);
+      } catch (err) {
+        console.warn('[exoplanets]', err);
+        if (seq === exoSeq) showExoStatus('The archive didn’t answer. Try again in a moment.');
       }
     }, 350);
   });
 
-  return {
-    setPlanetCatalog: (planets) => {
-      clearChildren(select);
-      // Sort: tier-1 bodies (real liquid → algorithm gives geologically
-      // meaningful results) come first, followed by a separator, then
-      // the proxy bodies (Mars/Moon/Venus/Mercury/Pluto where the
-      // "ocean" is an elevation or albedo equivalence).
-      const tier1 = planets.filter(p => p.hasLiquid);
-      const tier2 = planets.filter(p => !p.hasLiquid);
-      for (const p of tier1) {
-        const o = document.createElement('option');
-        o.value = p.id;
-        o.textContent = p.displayName || p.name;
-        o.className = 'option-real';
-        select.appendChild(o);
+  function showExoStatus(text) {
+    clearChildren(exoResults);
+    const li = textElement('li', text);
+    li.className = 'exo-status';
+    exoResults.append(li);
+  }
+
+  // Each result is a real <button> so keyboard users can Tab + Enter.
+  function renderExoResults(results) {
+    if (!results?.length) { showExoStatus('No planet by that name.'); return; }
+    clearChildren(exoResults);
+    results.forEach((planet, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const meta = textElement('span', [
+        planet.radiusEarth   ? `${Number(planet.radiusEarth).toFixed(2)} R⊕` : null,
+        planet.eqTempK       ? `${Number(planet.eqTempK).toFixed(0)} K`       : null,
+        planet.discoveryYear ? String(planet.discoveryYear)                   : null,
+      ].filter(Boolean).join(' · '));
+      meta.className = 'meta';
+      button.append(textElement('span', planet.name ?? '—'), meta);
+      button.addEventListener('click', () => { closeDrawer(); onExoPick(planet); });
+      const li = document.createElement('li');
+      li.style.animationDelay = `${Math.min(i, 8) * 30}ms`;
+      li.append(button);
+      exoResults.append(li);
+    });
+  }
+
+  function setUploadWarning(text) {
+    const el = $('upload-warning');
+    el.textContent = text || '';
+    el.hidden = !text;
+    if (text) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ====================================================================
+  // Dock: mode, speed, blend, run
+  // ====================================================================
+  const dock      = $('dock');
+  const calcBtn   = $('calc-btn');
+  const cancelBtn = $('cancel-btn');
+
+  calcBtn.addEventListener('click', () => onCalculate());
+  cancelBtn.addEventListener('click', () => onCancel());
+
+  function setCollapsed(on) {
+    dock.classList.toggle('is-collapsed', on);
+    $('dock-toggle').setAttribute('aria-expanded', String(!on));
+  }
+  $('dock-toggle').addEventListener('click', () => {
+    setCollapsed(!dock.classList.contains('is-collapsed'));
+  });
+
+  /** Two-button segmented control; `index` 0 or 1. */
+  function setSegment(first, second, index) {
+    first.parentElement.dataset.index = String(index);
+    first.setAttribute('aria-pressed', String(index === 0));
+    second.setAttribute('aria-pressed', String(index === 1));
+  }
+
+  // --- Mode -----------------------------------------------------------
+  const modeNemo = $('mode-btn-nemo');
+  const modeAnti = $('mode-btn-anti');
+  let mode = 'nemo';
+  let antiAvailable = true;
+
+  function applyMode(next, { silent = false } = {}) {
+    if (next === 'anti-nemo' && !antiAvailable) next = 'nemo';
+    if (next === mode) return;
+    mode = next;
+    setSegment(modeNemo, modeAnti, mode === 'nemo' ? 0 : 1);
+    // The class on <body> drives the accent colour everywhere.
+    document.body.classList.toggle('mode-nemo', mode === 'nemo');
+    document.body.classList.toggle('mode-anti', mode === 'anti-nemo');
+    if (!silent) onModeChange(mode);
+  }
+
+  function requestMode(next) {
+    if (next === 'anti-nemo' && !antiAvailable) {
+      notify('Anti-Nemo needs a world with real liquid, like Earth, Europa or Titan.');
+      return;
+    }
+    applyMode(next);
+  }
+  modeNemo.addEventListener('click', () => requestMode('nemo'));
+  modeAnti.addEventListener('click', () => requestMode('anti-nemo'));
+
+  /** Anti-Nemo only makes sense where there is a real coast. */
+  function setAntiNemoAvailable(available) {
+    antiAvailable = !!available;
+    // aria-disabled rather than disabled: the button stays focusable and can
+    // explain itself when pressed.
+    modeAnti.setAttribute('aria-disabled', String(!antiAvailable));
+    modeAnti.title = antiAvailable
+      ? 'Land point farthest from any coast (M)'
+      : 'Only on worlds with real liquid: Earth, Europa, Enceladus, Titan, Ganymede';
+    if (!antiAvailable) applyMode('nemo', { silent: true });
+  }
+
+  // --- Speed ----------------------------------------------------------
+  let instant = false;
+  function setInstant(on) {
+    instant = on;
+    setSegment($('speed-btn-scan'), $('speed-btn-instant'), on ? 1 : 0);
+  }
+  $('speed-btn-scan').addEventListener('click', () => setInstant(false));
+  $('speed-btn-instant').addEventListener('click', () => setInstant(true));
+
+  // --- Map ↔ mask blend -------------------------------------------------
+  const slider = $('mask-slider');
+  let blendFrame = 0;
+
+  function applyBlend(percent) {
+    const value = clamp(percent, 0, 100);
+    slider.value = String(value);
+    slider.style.setProperty('--fill', `${value}%`);
+    $('blend-map').classList.toggle('is-near', value < 50);
+    $('blend-mask').classList.toggle('is-near', value > 50);
+    onMaskMix(value / 100);
+  }
+  function glideBlend(target) {
+    cancelAnimationFrame(blendFrame);
+    const from = Number(slider.value);
+    blendFrame = tween(550, (k) => applyBlend(from + (target - from) * k), (id) => { blendFrame = id; });
+  }
+  slider.addEventListener('input', () => {
+    cancelAnimationFrame(blendFrame);
+    applyBlend(Number(slider.value));
+  });
+  slider.addEventListener('pointerup', () => slider.blur());
+  $('blend-map').addEventListener('click', () => glideBlend(0));
+  $('blend-mask').addEventListener('click', () => glideBlend(100));
+
+  // --- Graticule ------------------------------------------------------
+  const gridToggle = $('grid-toggle');
+  function toggleGraticule() {
+    const on = gridToggle.getAttribute('aria-pressed') !== 'true';
+    gridToggle.setAttribute('aria-pressed', String(on));
+    onGraticuleToggle(on);
+  }
+  gridToggle.addEventListener('click', toggleGraticule);
+
+  // ====================================================================
+  // Notices (short, one at a time, above the dock)
+  // ====================================================================
+  const notice = $('notice');
+  let noticeTimer = null;
+
+  function notify(text, { tone = 'info', sticky = false } = {}) {
+    clearTimeout(noticeTimer);
+    if (!text) { notice.classList.remove('is-open'); return; }
+    notice.textContent = text;
+    notice.dataset.tone = tone;
+    notice.classList.add('is-open');
+    if (!sticky) noticeTimer = setTimeout(() => notify(null), NOTICE_MS);
+  }
+
+  // ====================================================================
+  // Telemetry card: idle → scan → lock
+  // ====================================================================
+  const hud     = $('hud');
+  const hudLock = $('hud-lock');
+  const hudKm   = $('hud-km');
+  const polesEl = $('hud-poles');
+  const copyBtn = $('result-copy');
+  const saveBtn = $('result-save');
+  const mapLink = $('result-map');
+
+  let shownKm = 0;            // what the big number currently reads
+  let kmFrame = 0;
+  let result = null;          // { poles, planet, mode, mapUrlFor, maskWidth }
+  let focusedPole = 0;
+
+  function setHudState(state) {
+    hud.dataset.state = state;
+    hud.inert = state === 'idle';
+    hudLock.inert = state !== 'lock';
+  }
+
+  function showKm(km) {
+    cancelAnimationFrame(kmFrame);
+    shownKm = km;
+    hudKm.textContent = km > 0 ? formatKm(km) : '—';
+  }
+  function rollKm(target) {
+    cancelAnimationFrame(kmFrame);
+    const from = shownKm;
+    kmFrame = tween(800, (k) => {
+      shownKm = from + (target - from) * k;
+      hudKm.textContent = formatKm(shownKm);
+    }, (id) => { kmFrame = id; });
+  }
+
+  function setLatLon(lat, lon) {
+    const known = !Number.isNaN(lat);
+    $('hud-lat').textContent = known ? formatLat(lat) : 'No fix yet';
+    $('hud-lon').textContent = known ? formatLon(lon) : '';
+  }
+
+  function setProgress(pct, phase, hasLiquid = true) {
+    const p = clamp(pct, 0, 1);
+    $('rail-fill').style.transform = `scaleX(${p})`;
+    $('hud-title').textContent = phaseLabel(phase, mode, hasLiquid);
+    $('hud-pct').textContent = phase === 'scan' ? `${Math.round(p * 100)}%` : '';
+  }
+
+  function setCalculating(on) {
+    const hadFocus = [calcBtn, cancelBtn].includes(document.activeElement);
+    calcBtn.hidden = on;
+    cancelBtn.hidden = !on;
+    if (hadFocus) (on ? cancelBtn : calcBtn).focus();
+    dock.classList.toggle('is-running', on);
+  }
+
+  /** Clears the card and shows live telemetry. */
+  function showScan() {
+    result = null;
+    showKm(0);
+    setLatLon(NaN, NaN);
+    $('hud-caption').textContent = 'best distance so far';
+    setHudState('scan');
+  }
+
+  function clearResult() {
+    result = null;
+    setHudState('idle');
+  }
+
+  function showResult(best, context) {
+    result = { ...context, poles: [best] };
+    renderPoleTabs();
+    renderPole(0);
+    setHudState('lock');
+  }
+
+  /** Secondary poles (arrive shortly after the main result). */
+  function showRunnerUps(list) {
+    if (!result) return;
+    result.poles.push(...list);
+    renderPoleTabs();
+  }
+
+  function renderPoleTabs() {
+    // Only add what's missing, so tabs already on screen don't re-animate.
+    while (polesEl.children.length > result.poles.length) polesEl.lastChild.remove();
+    result.poles.forEach((pole, i) => {
+      let tab = polesEl.children[i];
+      if (!tab) {
+        tab = document.createElement('button');
+        tab.type = 'button';
+        const km = document.createElement('span');
+        tab.append(textElement('span', `#${i + 1}`), km);
+        tab.addEventListener('click', () => focusPole(i));
+        polesEl.append(tab);
       }
-      if (tier1.length && tier2.length) {
-        const sepTier = document.createElement('option');
-        sepTier.disabled = true;
-        sepTier.textContent = '── proxy boundaries ──';
-        select.appendChild(sepTier);
-      }
-      for (const p of tier2) {
-        const o = document.createElement('option');
-        o.value = p.id;
-        o.textContent = p.displayName || p.name;
-        o.className = 'option-proxy';
-        select.appendChild(o);
-      }
-      const sep = document.createElement('option');
-      sep.disabled = true; sep.textContent = '──────';
-      select.appendChild(sep);
-      const opCustom = document.createElement('option');
-      opCustom.value = '__custom__';
-      opCustom.textContent = 'Custom planet (PNG mask)';
-      select.appendChild(opCustom);
-      const opExo = document.createElement('option');
-      opExo.value = '__exoplanet__';
-      opExo.textContent = 'Search exoplanet (NASA)';
-      select.appendChild(opExo);
-    },
+      tab.lastChild.textContent = `${formatKm(pole.d)} km`;
+      tab.title = `${i ? `${ORDINALS[i]} most` : 'Most'} remote point (${i + 1})`;
+      tab.setAttribute('aria-pressed', String(i === focusedPole));
+    });
+  }
 
-    setActivePlanet: (planetId) => {
-      if (planetId) select.value = planetId;
-    },
+  function renderPole(index) {
+    focusedPole = index;
+    const { poles, planet, mode: resultMode, mapUrlFor, maskWidth } = result;
+    const pole = poles[index];
+    const liquid = planet.hasLiquid !== false;
+    const shores = pole.tangents?.length || 0;
 
-    setPlanetSubtitle: (txt) => {
-      const el = $('planet-subtitle');
-      if (el) el.textContent = txt;
-    },
+    $('hud-title').textContent = poleTitle(resultMode, index);
+    $('hud-pct').textContent = '';
+    $('hud-caption').textContent = liquid ? 'to the nearest coast' : 'to the nearest boundary';
+    rollKm(pole.d);
+    setLatLon(pole.lat, pole.lon);
+    renderShores(pole);
 
-    /** Optional descriptive paragraph shown under the planet subtitle. */
-    setPlanetDescription: (txt) => {
-      const el = $('planet-description');
-      if (!el) return;
-      if (txt && typeof txt === 'string' && txt.trim()) {
-        el.textContent = txt;
-        el.hidden = false;
-      } else {
-        el.textContent = '';
-        el.hidden = true;
-      }
-    },
+    const note = index === 0 && planet.id === 'earth' ? EARTH_NOTES[resultMode] : '';
+    $('hud-note').textContent = note;
+    $('hud-note').hidden = !note;
 
-    setLatLon: (lat, lon) => {
-      const latStr = formatLat(lat);
-      const lonStr = formatLon(lon);
-      $('current-lat').textContent = latStr;
-      $('current-lon').textContent = lonStr;
-      // Mirror to the mobile inline mini-metrics (XSS-safe: textContent)
-      setMiniMetric('lat', latStr);
-      setMiniMetric('lon', lonStr);
-    },
+    const solve = poles[0].elapsedMs;
+    $('hud-telemetry').textContent = [
+      solve ? formatDuration(solve) : null,
+      maskWidth ? `${maskWidth}px` : null,
+      shores ? `${shores} tangent ${liquid ? 'shore' : 'edge'}${shores === 1 ? '' : 's'}` : null,
+    ].filter(Boolean).join(' · ');
 
-    setProgress: (pct, phase) => {
-      const p = Math.max(0, Math.min(1, pct));
-      const pctStr = (p * 100).toFixed(1) + '%';
-      $('progress-fill').style.width = pctStr;
-      $('progress-pct').textContent = pctStr;
-      $('progress-text').textContent = phaseLabel(phase, p);
-      setMiniMetric('progress', pctStr);
-    },
+    const url = mapUrlFor?.(planet, pole);
+    mapLink.hidden = !url;
+    if (url) mapLink.href = url;
 
-    setNemoRadius: (km) => {
-      const txt = km == null ? '— km' : km.toFixed(0) + ' km';
-      $('nemo-radius').textContent = txt;
-      setMiniMetric('radius', txt);
-    },
+    [...polesEl.children].forEach((tab, i) => {
+      tab.setAttribute('aria-pressed', String(i === index));
+    });
+  }
 
-    setCalculating: (on) => {
-      calcBtn.disabled = on;
-      if (cancelBtn) cancelBtn.hidden = !on;
-      const labelEl = calcBtn.querySelector('.btn-label');
-      const numEl   = calcBtn.querySelector('.btn-num');
-      if (labelEl) labelEl.textContent = on ? 'Computing…' : 'Run search';
-      if (numEl)   numEl.textContent   = on ? '·' : '→';
-    },
+  /** Ticks on the scope at the compass bearing of each touching shore. */
+  function renderShores(pole) {
+    const group = $('scope-shores');
+    clearChildren(group);
+    for (const shore of pole.tangents || []) {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.style.setProperty('--bearing', `${bearing(pole, shore).toFixed(1)}deg`);
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('y2', '-44');
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('cy', '-44');
+      dot.setAttribute('r', '2.6');
+      g.append(line, dot);
+      group.append(g);
+    }
+  }
 
-    /** Programmatic collapse (used by main.js when a search starts). */
-    setPanelCollapsed: (on) => setCollapsed(on),
+  function focusPole(index) {
+    if (!result?.poles[index]) return;
+    renderPole(index);
+    onFocusPole(index);
+  }
 
-    /** Reset the mask slider to a given 0..1 value (default 0 = visual). */
-    setMaskMix: (value01) => {
-      const v = Math.max(0, Math.min(1, Number(value01) || 0));
-      if (maskSlider) maskSlider.value = String(Math.round(v * 100));
-      applySlider(maskSlider?.value ?? 0);
-    },
-
-    /** Toggle availability of Anti-Nemo (e.g. disable on Mars/Moon). */
-    setAntiNemoAvailable: (available) => {
-      antiAvailable = !!available;
-      if (modeBtnAnti) {
-        modeBtnAnti.disabled = !antiAvailable;
-        modeBtnAnti.setAttribute('aria-disabled', String(!antiAvailable));
-        modeBtnAnti.title = antiAvailable
-          ? 'Find the land point farthest from any coastline'
-          : 'Only available for bodies with real liquid (Earth, Europa, Titan, Earth epochs).';
-      }
-      // If Anti-Nemo was active and is now disabled, force back to Nemo
-      // (and notify the host so the worker config follows along).
-      if (!antiAvailable && currentMode === 'anti-nemo') {
-        applyMode('nemo');
-      } else {
-        // Refresh hint text in case availability changed without mode change
-        applyMode(currentMode, { silent: true });
-      }
-    },
-
-    /** Programmatically set the mode (used after planet changes). */
-    setMode: (mode) => applyMode(mode, { silent: true }),
-
-    /** Current mode getter used at calculation time. */
-    getMode: () => currentMode,
-
-    /**
-     * Briefly flash a stylized fish (clownfish for Nemo, blue tang for
-     * Anti-Nemo) somewhere on the screen during a search.
-     *
-     * Behaviour:
-     *   - Fires ~35 % of searches (Easter egg — not every search).
-     *   - Picks a random variant for the species (2 variants each).
-     *   - Random position anywhere in the viewport (padded so the fish
-     *     never gets clipped).
-     *   - Random entry direction (left or right); the SVG mirrors
-     *     itself to face the direction of motion.
-     *
-     * The SVGs are generic illustrations of the real biological species
-     * (Amphiprion ocellaris, Paracanthurus hepatus) — no copyright
-     * concern, no character likeness.
-     */
-    flashFish: (mode) => {
-      // 35 % chance. Tuned so the fish feels like a frequent treat
-      // (~1 in 3 shows one) without flooding every single search.
-      if (Math.random() > 0.35) return;
-
-      const species = mode === 'anti-nemo' ? 'anti' : 'nemo';
-
-      // Hide every fish first + clear their positional inline styles so
-      // a previous one in mid-animation doesn't overlap.
-      for (const el of document.querySelectorAll('.fish-popup')) {
-        el.classList.remove('show');
-        el.style.left = el.style.top = el.style.right = el.style.bottom = '';
-      }
-
-      const candidates = document.querySelectorAll(
-        `.fish-popup[data-species="${species}"]`
+  let copyTimer = null;
+  copyBtn.addEventListener('click', async () => {
+    const pole = result?.poles[focusedPole];
+    if (!pole) return;
+    let label = 'Copied';
+    try {
+      await navigator.clipboard.writeText(
+        `${formatLat(pole.lat)}, ${formatLon(pole.lon)} ` +
+        `(${pole.lat.toFixed(4)}, ${pole.lon.toFixed(4)})`,
       );
-      if (!candidates.length) return;
-      const chosen = candidates[(Math.random() * candidates.length) | 0];
+    } catch {
+      label = 'Copy blocked';     // clipboard permission, or plain http
+    }
+    copyBtn.textContent = label;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
+  });
 
-      // ── Random position ─────────────────────────────────────────────
-      // Pad away from the edges by `pad`, and account for the popup's
-      // own dimensions so the fish never gets clipped by the viewport.
-      const pad   = 32;
-      const popW  = chosen.offsetWidth  || 132;
-      const popH  = chosen.offsetHeight || 88;
-      const maxX  = Math.max(pad, window.innerWidth  - popW - pad);
-      const maxY  = Math.max(pad, window.innerHeight - popH - pad);
-      const x = pad + Math.random() * (maxX - pad);
-      const y = pad + Math.random() * (maxY - pad);
-      chosen.style.left   = `${x}px`;
-      chosen.style.top    = `${y}px`;
-      chosen.style.right  = 'auto';
-      chosen.style.bottom = 'auto';
+  saveBtn.addEventListener('click', async () => {
+    if (!result) return;
+    saveBtn.disabled = true;
+    try {
+      await onExportSnapshot(focusedPole);
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
 
-      // ── Random entry/exit direction ─────────────────────────────────
-      // 50/50 left↔right. The swim animation drifts in that direction,
-      // and the SVG mirrors itself so the fish faces where it's going.
-      const fromLeft = Math.random() < 0.5;
-      chosen.style.setProperty('--fish-enter-x', `${fromLeft ? -60 : 60}px`);
-      chosen.style.setProperty('--fish-exit-x',  `${fromLeft ?  40 : -40}px`);
-      const svg = chosen.querySelector('svg');
-      if (svg) svg.style.transform = fromLeft ? 'scaleX(-1)' : '';
+  // ====================================================================
+  // Fish
+  // ====================================================================
+  function releaseFish() {
+    const species = mode === 'anti-nemo' ? 'anti' : 'nemo';
+    // Never restart one mid-swim: pick among those still off screen.
+    const resting = [...document.querySelectorAll(
+      `.fish[data-species="${species}"]:not(.is-swimming)`)];
+    if (!resting.length) return;
+    const fish = resting[Math.floor(Math.random() * resting.length)];
 
-      // Force a reflow so re-adding the class restarts the animation.
-      chosen.offsetWidth;
-      chosen.classList.add('show');
-      setTimeout(() => chosen.classList.remove('show'), 4200);
+    fish.dataset.heading = Math.random() < 0.5 ? 'left' : 'right';
+    fish.style.setProperty('--fish-y', `${18 + Math.random() * 40}%`);
+    fish.style.setProperty('--fish-x', `${15 + Math.random() * 55}%`);
+    fish.style.setProperty('--fish-time', `${clamp(window.innerWidth / 150, 5, 11)}s`);
+    fish.classList.add('is-swimming');
+    fish.addEventListener('animationend', function done(e) {
+      if (e.target !== fish) return;      // fins and bubbles bubble up too
+      fish.removeEventListener('animationend', done);
+      fish.classList.remove('is-swimming');
+    });
+    playBubbleSound();
+  }
+  $('fish-call').addEventListener('click', releaseFish);
 
-      // Underwater bubble — synthesised on the fly via Web Audio so we
-      // ship no audio files. Always follows a user click, so autoplay
-      // policy doesn't block it.
-      playBubbleSound();
-    },
+  applyBlend(0);
+  setAntiNemoAvailable(true);
 
-    showResult: (result, { mapUrl = null } = {}) => {
-      const box = $('result-box');
-      currentResult = result;
-      // A new result (or a reset) always clears the previous runner-ups.
-      const ruBox = $('runnerup-box');
-      if (ruBox) { ruBox.hidden = true; clearChildren($('runnerup-list')); }
-      if (!result) { box.hidden = true; return; }
-      box.hidden = false;
-      $('result-lat').textContent = formatLat(result.lat);
-      $('result-lon').textContent = formatLon(result.lon);
-      $('result-d').textContent   = result.d.toFixed(0) + ' km';
-      if (resultMapLink) {
-        resultMapLink.hidden = !mapUrl;
-        if (mapUrl) resultMapLink.href = mapUrl;
-      }
-    },
-
-    /** Secondary poles (arrive shortly after the main result). */
-    showRunnerUps: (list) => {
-      const ruBox  = $('runnerup-box');
-      const ruList = $('runnerup-list');
-      if (!ruBox || !ruList) return;
-      clearChildren(ruList);
-      if (!list || !list.length) { ruBox.hidden = true; return; }
-      list.forEach((ru, i) => {
-        const p = document.createElement('p');
-        const rank = document.createElement('span');
-        rank.textContent = `#${i + 2}`;
-        const val = document.createElement('strong');
-        val.textContent =
-          `${formatLat(ru.lat)}, ${formatLon(ru.lon)} · ${ru.d.toFixed(0)} km`;
-        p.appendChild(rank);
-        p.appendChild(val);
-        ruList.appendChild(p);
-      });
-      ruBox.hidden = false;
-    },
-
-    /** Non-blocking warning under the custom upload form. */
-    setUploadWarning: (txt) => {
-      const el = $('upload-warning');
-      if (!el) return;
-      if (txt) {
-        el.textContent = '⚠ ' + txt;
-        el.hidden = false;
-      } else {
-        el.textContent = '';
-        el.hidden = true;
-      }
-    },
-
-    /**
-     * Screen-reader announcement (visually hidden aria-live region).
-     * Only key transitions are announced — start / done / stopped — so
-     * assistive tech isn't flooded by per-frame progress updates.
-     */
-    announce: (txt) => {
+  return {
+    // World
+    setPlanetCatalog,
+    setActivePlanet,
+    setBodyInfo,
+    setBodyMessage: (text) => { swapText($('body-name'), text); swapText($('body-meta'), ''); },
+    // Search
+    setCalculating,
+    setProgress,
+    setLatLon,
+    setNemoRadius: showKm,
+    showScan,
+    showResult,
+    showRunnerUps,
+    clearResult,
+    focusPole,
+    collapseDock: () => setCollapsed(true),
+    // Controls
+    getMode: () => mode,
+    setMode: (next) => applyMode(next, { silent: true }),
+    toggleMode: () => requestMode(mode === 'nemo' ? 'anti-nemo' : 'nemo'),
+    setAntiNemoAvailable,
+    isInstantMode: () => instant,
+    toggleInstant: () => setInstant(!instant),
+    setMaskMix: (value) => { cancelAnimationFrame(blendFrame); applyBlend(value * 100); },
+    getMaskMix: () => Number(slider.value) / 100,
+    toggleSurface: () => glideBlend(Number(slider.value) < 50 ? 100 : 0),
+    toggleGraticule,
+    // Panels and messages
+    isModalOpen,
+    closeDrawer,
+    setUploadWarning,
+    notify,
+    /** Screen-reader announcement; only start / done / stopped. */
+    announce: (text) => {
       const el = $('sr-status');
-      if (!el) return;
       el.textContent = '';        // clear first so repeats re-announce
-      el.textContent = String(txt);
+      el.textContent = String(text);
     },
+    /** First world is on screen: let the interface in. */
+    reveal: () => document.body.classList.remove('is-booting'),
+    // Fish
+    releaseFish,
+    maybeReleaseFish: () => { if (Math.random() < FISH_PROBABILITY) releaseFish(); },
   };
+}
+
+// ----------------------------------------------------------------------
+// Names and formats (shared with the snapshot in main.js)
+// ----------------------------------------------------------------------
+const ORDINALS = ['First', 'Second', 'Third'];
+
+/** "Earth — Pangea (250 Ma)" → "Pangea". */
+function epochName(planet) {
+  return /—\s*([^(]+?)\s*\(/.exec(planet.displayName)?.[1] || planet.name;
+}
+
+/** Short name for tight spots: "Titan", "Pangea Earth", "TRAPPIST-1 e". */
+export function worldLabel(planet) {
+  if (planet.epochMa > 0) return `${epochName(planet)} Earth`;
+  return planet.shortName || planet.name;
+}
+
+export function poleTitle(mode, index) {
+  if (index > 0) return `${ORDINALS[index]} pole`;
+  return mode === 'anti-nemo' ? 'Anti-Nemo' : 'Point Nemo';
+}
+
+export function formatKm(km) {
+  return Math.round(km).toLocaleString('en-US');
+}
+export function formatLat(lat) {
+  if (lat == null || Number.isNaN(lat)) return '—';
+  return `${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? 'N' : 'S'}`;
+}
+export function formatLon(lon) {
+  if (lon == null || Number.isNaN(lon)) return '—';
+  return `${Math.abs(lon).toFixed(3)}° ${lon >= 0 ? 'E' : 'W'}`;
+}
+function formatDuration(ms) {
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
+function formatHours(hours) {
+  return hours < 72 ? `${hours} h` : `${(hours / 24).toFixed(1)} days`;
+}
+
+function phaseLabel(phase, mode, hasLiquid) {
+  switch (phase) {
+    case 'extract': return 'Tracing the coastline';
+    case 'refine':  return 'Closing in';
+    case 'scan':
+      if (!hasLiquid) return 'Surveying terrain';
+      return mode === 'anti-nemo' ? 'Surveying inland' : 'Sounding open water';
+    default:        return 'Ready';
+  }
+}
+
+/** Initial compass bearing from a to b, degrees clockwise from north. */
+function bearing(a, b) {
+  const rad = Math.PI / 180;
+  const dLon = (b.lon - a.lon) * rad;
+  const y = Math.sin(dLon) * Math.cos(b.lat * rad);
+  const x = Math.cos(a.lat * rad) * Math.sin(b.lat * rad)
+          - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(dLon);
+  return (Math.atan2(y, x) / rad + 360) % 360;
+}
+
+// ----------------------------------------------------------------------
+// Small DOM + motion helpers
+// ----------------------------------------------------------------------
+function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+
+function clearChildren(el) {
+  while (el.firstChild) el.removeChild(el.firstChild);
+}
+
+function textElement(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = String(text);
+  return el;
+}
+
+/**
+ * Eased 0→1 loop. `track` receives each new frame id so the caller can cancel
+ * it. Jumps straight to the end under reduced motion.
+ */
+function tween(ms, step, track) {
+  if (reducedMotion.matches) { step(1); return 0; }
+  const start = performance.now();
+  const frame = (now) => {
+    const t = clamp((now - start) / ms, 0, 1);
+    step(1 - Math.pow(1 - t, 4));
+    if (t < 1) track(requestAnimationFrame(frame));
+  };
+  return requestAnimationFrame(frame);
+}
+
+/** Replaces text with a short fade-and-lift. */
+function swapText(el, text) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  if (reducedMotion.matches) return;
+  el.animate(
+    [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 600, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  );
 }
 
 // ----------------------------------------------------------------------
 // Bubble sound (Web Audio — no audio files shipped, zero deps).
 //
-// A soft underwater "blub" synthesised from two short sine sweeps
-// through a lowpass filter. Volume is intentionally low (~0.08 gain)
-// so it doesn't startle the user; total duration ~0.5 s. The first
-// AudioContext is created lazily on the user's first interaction
-// (Run search click) to respect the browser autoplay policy.
+// A soft underwater "blub": two short sine sweeps through a lowpass filter,
+// about half a second at low volume.
 // ----------------------------------------------------------------------
 let _audioCtx = null;
 
 function playBubbleSound() {
+  // Share links start a search with no user gesture; audio would be blocked.
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try {
     if (!_audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -593,88 +936,7 @@ function playBubbleSound() {
     g2.gain.exponentialRampToValueAtTime(0.0008, now + 0.46);
     osc2.connect(g2); g2.connect(filter);
     osc2.start(now + 0.16); osc2.stop(now + 0.48);
-  } catch (_e) {
+  } catch {
     // Cosmetic only — silent failure is fine.
-  }
-}
-
-function setMiniMetric(key, value) {
-  // Only relevant on mobile but harmless on desktop (no elements match).
-  for (const el of document.querySelectorAll(`[data-mini="${key}"]`)) {
-    el.textContent = value;
-  }
-}
-
-function renderExoResults(ul, results, onClick) {
-  // Use createElement + textContent everywhere — exoplanet names come from
-  // a third-party API (NASA TAP). They're unlikely to contain HTML but
-  // we treat them as untrusted to defend against an upstream compromise
-  // and to stay XSS-safe by construction.
-  //
-  // Each result is a real <button> (not a clickable <li>) so keyboard
-  // users can Tab through the list and pick with Enter/Space.
-  clearChildren(ul);
-  if (!results || results.length === 0) {
-    replaceWithStatusMessage(ul, 'No results');
-    return;
-  }
-  for (const r of results) {
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'exo-item';
-
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'exo-name';
-    nameSpan.textContent = String(r.name ?? '—');
-
-    const metaSpan = document.createElement('span');
-    metaSpan.className = 'exo-meta';
-    const meta = [
-      r.radiusEarth ? `R⊕=${Number(r.radiusEarth).toFixed(2)}` : null,
-      r.eqTempK     ? `T=${Number(r.eqTempK).toFixed(0)}K`     : null,
-      r.discoveryYear ? String(r.discoveryYear) : null,
-    ].filter(Boolean).join(' · ');
-    metaSpan.textContent = meta;
-
-    btn.appendChild(nameSpan);
-    btn.appendChild(metaSpan);
-    btn.addEventListener('click', () => onClick(r));
-    li.appendChild(btn);
-    ul.appendChild(li);
-  }
-}
-
-/** Replaces a list's children with a single <li class="exo-meta"> message. */
-function replaceWithStatusMessage(ul, text) {
-  clearChildren(ul);
-  const li = document.createElement('li');
-  li.className = 'exo-meta';
-  li.textContent = String(text);
-  ul.appendChild(li);
-}
-
-function clearChildren(el) {
-  while (el && el.firstChild) el.removeChild(el.firstChild);
-}
-
-function formatLat(lat) {
-  if (lat == null || Number.isNaN(lat)) return '—';
-  return `${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? 'N' : 'S'}`;
-}
-function formatLon(lon) {
-  if (lon == null || Number.isNaN(lon)) return '—';
-  return `${Math.abs(lon).toFixed(3)}° ${lon >= 0 ? 'E' : 'W'}`;
-}
-function phaseLabel(phase, pct) {
-  switch (phase) {
-    case 'extract':   return 'Extracting boundary…';
-    case 'scan':      return `Scanning (${(pct * 100).toFixed(1)}%)`;
-    case 'refine':    return 'Sub-pixel refine…';
-    case 'runnerups': return 'Scanning runner-up basins…';
-    case 'done':      return 'Done.';
-    case 'stopped':   return 'Stopped.';
-    case 'idle':      return 'Ready.';
-    default:          return phase || 'Working…';
   }
 }

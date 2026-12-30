@@ -2,715 +2,734 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Finding Nemo — Planetary Pole of Inaccessibility</title>
 
     <!-- Search & social metadata -->
     <meta name="description"
-          content="Interactive 3D calculator of the Nemo point — the spot farthest from any coast — on Earth (in 6 geological epochs), Mars, the Moon, Europa, Titan, Pluto, any NASA exoplanet or your own custom world. Runs entirely in your browser." />
+          content="Interactive 3D calculator of the Nemo point, the spot farthest from any coast, on 17 worlds: Earth in 6 geological epochs, Mars, the Moon, Europa, Titan, Ganymede, Io, Triton and more, plus any NASA exoplanet or your own map. Runs entirely in your browser." />
     <link rel="canonical" href="https://findingnemo.vercel.app/" />
-    <meta name="theme-color" content="#050507" />
+    <meta name="theme-color" content="#04060b" />
     <meta property="og:type"        content="website" />
     <meta property="og:url"         content="https://findingnemo.vercel.app/" />
     <meta property="og:site_name"   content="Finding Nemo" />
     <meta property="og:title"       content="Finding Nemo — Planetary Pole of Inaccessibility" />
-    <meta property="og:description" content="Watch the most remote point of 14 worlds being computed live on a 3D globe. Earth through deep time, icy moons, NASA exoplanets, or upload your own planet." />
+    <meta property="og:description" content="Watch the most remote point of 17 worlds being computed live on a 3D globe. Earth through deep time, icy moons, NASA exoplanets, or upload your own planet." />
     <meta property="og:image"       content="https://findingnemo.vercel.app/og.png" />
     <meta property="og:image:width"  content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt"   content="A 3D planet with the Nemo point marked by a glowing teal beacon and its empty circle" />
+    <meta property="og:image:alt"   content="A 3D planet with the Nemo point marked by a glowing beacon and its empty circle" />
     <meta name="twitter:card"        content="summary_large_image" />
     <meta name="twitter:title"       content="Finding Nemo — Planetary Pole of Inaccessibility" />
-    <meta name="twitter:description" content="Watch the most remote point of 14 worlds being computed live on a 3D globe — entirely in your browser." />
+    <meta name="twitter:description" content="Watch the most remote point of 17 worlds being computed live on a 3D globe, entirely in your browser." />
     <meta name="twitter:image"       content="https://findingnemo.vercel.app/og.png" />
 
     <!-- Fonts are self-hosted (bundled by Vite) — no third-party requests. -->
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23ff5d3f'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2304060b'/%3E%3Ccircle cx='16' cy='16' r='10.5' fill='none' stroke='%23dce8f8' stroke-opacity='.6' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23ff6347'/%3E%3C/svg%3E" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
-  <body class="mode-nemo">
+  <body class="mode-nemo is-booting">
     <canvas id="scene" aria-label="3D view of the selected planet with the search animation" role="img"></canvas>
 
-    <!-- Screen-reader announcements (start / done / stopped). Visually
-         hidden; only key transitions are pushed here so assistive tech
-         isn't flooded by per-frame progress updates. -->
+    <!-- Screen-reader announcements (start / done / stopped). Only key
+         transitions are pushed here so assistive tech isn't flooded by
+         per-frame progress updates. -->
     <div id="sr-status" class="visually-hidden" role="status" aria-live="polite"></div>
 
-    <!-- Fish popups (cosmetic Easter egg during searches).
-         These are stylized illustrations of the real species
-         (Amphiprion ocellaris clownfish, Paracanthurus hepatus blue tang)
-         — no character likeness, no copyright concern.
-         Two variants per species; ui.flashFish() picks one at random. -->
-
-    <!-- ── Clownfish variant A (classic side view) ── -->
-    <div id="fish-popup-nemo-a" class="fish-popup" data-species="nemo" aria-hidden="true">
-      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
-           role="img" aria-label="Stylized clownfish">
-        <path d="M 18 40 L 2 22 L 2 58 Z"
-              fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
-        <ellipse cx="58" cy="40" rx="42" ry="20"
-                 fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2"/>
-        <path d="M 42 22 Q 58 6 76 22"
-              fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M 44 58 Q 56 70 70 58"
-              fill="#ff7a3d" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M 86 22 Q 90 40 86 58 L 92 58 Q 96 40 92 22 Z"
-              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M 56 22 Q 60 40 56 58 L 64 58 Q 68 40 64 22 Z"
-              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M 26 28 Q 28 40 26 52 L 32 52 Q 34 40 32 28 Z"
-              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
-        <circle cx="98" cy="35" r="4" fill="white" stroke="#1a1a1a" stroke-width="1"/>
-        <circle cx="99" cy="35" r="2" fill="#1a1a1a"/>
-      </svg>
+    <!-- Fish. Original illustrations of the real species: Amphiprion
+         ocellaris (clownfish) and Paracanthurus hepatus (regal blue tang).
+         All face right; ui.js mirrors them when they swim left. -->
+    <div class="aquarium" aria-hidden="true">
+      <div id="fish-nemo-a" class="fish" data-species="nemo">
+        <svg viewBox="0 0 240 160" style="--tail:56px 78px;--pec:162px 86px">
+          <defs>
+            <linearGradient id="ca-body" x2="0" y2="1"><stop offset="0" stop-color="#d8420a"/><stop offset="0.3" stop-color="#f8640f"/><stop offset="0.62" stop-color="#ff8426"/><stop offset="1" stop-color="#ffb464"/></linearGradient>
+            <linearGradient id="ca-fin" x2="0" y2="1"><stop offset="0" stop-color="#e24e0a"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient>
+            <linearGradient id="ca-pec" x2="0" y2="1"><stop offset="0" stop-color="#ff8a2b" stop-opacity="0.95"/><stop offset="1" stop-color="#ffb45e" stop-opacity="0.78"/></linearGradient>
+            <linearGradient id="ca-band" x2="0" y2="1"><stop offset="0" stop-color="#dfe8f2"/><stop offset="0.35" stop-color="#ffffff"/><stop offset="0.75" stop-color="#eef1f6"/><stop offset="1" stop-color="#b9c3d4"/></linearGradient>
+            <linearGradient id="ca-shade" x2="0" y2="1"><stop offset="0" stop-color="#7a1a00" stop-opacity="0.5"/><stop offset="0.26" stop-color="#7a1a00" stop-opacity="0"/><stop offset="0.6" stop-color="#a63a08" stop-opacity="0"/><stop offset="1" stop-color="#8a2400" stop-opacity="0.55"/></linearGradient>
+            <radialGradient id="ca-gloss" cx=".64" cy=".22" r=".3"><stop offset="0" stop-color="#ffe3b0" stop-opacity="0.42"/><stop offset="1" stop-color="#ffb45e" stop-opacity="0"/></radialGradient>
+            <radialGradient id="ca-iris" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#ffb25a"/><stop offset="0.7" stop-color="#c75a16"/><stop offset="1" stop-color="#5b2107"/></radialGradient>
+            <linearGradient id="ca-line" x2="1" y2="0"><stop offset="0.06" stop-color="#4a1503" stop-opacity="0"/><stop offset="0.25" stop-color="#4a1503" stop-opacity="0.6"/></linearGradient>
+            <pattern id="ca-scales" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M7 0Q2.6 1.5 7 3M3.5 3Q-.9 4.5 3.5 6" fill="none" stroke="#8a2c04" stroke-opacity="0.26" stroke-width=".55"/></pattern>
+            <clipPath id="ca-clip"><path d="M213 81C210 64 192 46 160 40C128 34 92 45 66 65C60 69 54 70 48 70L48 87C54 87 60 89 66 93C92 112 126 121 158 115C188 109 209 98 213 81Z"/></clipPath>
+          </defs>
+          <g class="fish-bubbles" fill="none" stroke="#d6f1ff" stroke-linecap="round">
+            <g><circle cx="214" cy="60" r="3.4" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M212.1 59.3A2 2 0 0 1 213.7 58" stroke-width=".8"/></g>
+            <g><circle cx="206" cy="44" r="2.2" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M204.8 43.6A1.3 1.3 0 0 1 205.8 42.7" stroke-width=".8"/></g>
+            <g><circle cx="198" cy="30" r="4.4" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M195.6 29.1A2.6 2.6 0 0 1 197.6 27.4" stroke-width=".8"/></g>
+            <g><circle cx="186" cy="18" r="2.8" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M184.5 17.4A1.7 1.7 0 0 1 185.7 16.3" stroke-width=".8"/></g>
+            <g><circle cx="180" cy="4" r="1.8" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M179 3.6A1.1 1.1 0 0 1 179.8 2.9" stroke-width=".8"/></g>
+          </g>
+          <g class="fish-swim">
+            <g class="fish-tail">
+              <clipPath id="ca-c1"><path d="M56 69C44 63 30 50 16 49C6 54 3 69 6 79C3 90 7 104 17 108C30 107 44 94 56 88Z"/></clipPath>
+              <g clip-path="url(#ca-c1)" fill="none">
+                <path d="M56 69C44 63 30 50 16 49C6 54 3 69 6 79C3 90 7 104 17 108C30 107 44 94 56 88Z" fill="url(#ca-fin)"/>
+                <path d="M56 71.7Q29 61.3 2 50.8M56 73Q29 64.8 2 56.5M56 74.4Q29 68.3 2 62.1M56 75.8Q29 71.8 2 67.7M56 77.1Q29 75.3 2 73.4M56 78.5Q29 78.8 2 79M56 79.9Q29 82.3 2 84.6M56 81.2Q29 85.8 2 90.3M56 82.6Q29 89.3 2 95.9M56 84Q29 92.8 2 101.5M56 85.3Q29 96.3 2 107.2" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M56 69C44 63 30 50 16 49C6 54 3 69 6 79C3 90 7 104 17 108C30 107 44 94 56 88Z" stroke="#1c0f0d" stroke-width="9"/>
+                <path d="M56 69C44 63 30 50 16 49C6 54 3 69 6 79C3 90 7 104 17 108C30 107 44 94 56 88Z" stroke="#ffe9d2" stroke-width="2.4" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="ca-c2"><path d="M176 46C168 29 152 20 137 22C126 24 121 31 112 31C103 23 88 21 79 30C71 38 70 51 70 63C100 46 140 38 176 46Z"/></clipPath>
+              <g clip-path="url(#ca-c2)" fill="none">
+                <path d="M176 46C168 29 152 20 137 22C126 24 121 31 112 31C103 23 88 21 79 30C71 38 70 51 70 63C100 46 140 38 176 46Z" fill="url(#ca-fin)"/>
+                <path d="M167.1 48.5Q164 29.8 157.1 12.2M161.4 49.4Q158.3 30.4 151.4 12.5M155.6 50.4Q152.5 31.1 145.6 12.9M149.8 51.3Q146.8 31.8 139.8 13.2M144.1 52.2Q141 32.4 134.1 13.6M138.3 53.2Q135.2 33.1 128.3 13.9M132.5 54.1Q129.5 33.7 122.5 14.3M126.8 55.1Q123.7 34.4 116.8 14.6M121 56Q117.9 35 111 15M115.2 56.9Q112.2 35.7 105.2 15.4M109.5 57.9Q106.4 36.3 99.5 15.7M103.7 58.8Q100.7 37 93.7 16.1M97.9 59.8Q94.9 37.6 87.9 16.4M92.2 60.7Q89.1 38.3 82.2 16.8M86.4 61.6Q83.4 38.9 76.4 17.1M80.6 62.6Q77.6 39.6 70.6 17.5M74.9 63.5Q71.8 40.2 64.9 17.8" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M176 46C168 29 152 20 137 22C126 24 121 31 112 31C103 23 88 21 79 30C71 38 70 51 70 63C100 46 140 38 176 46Z" stroke="#1c0f0d" stroke-width="6"/>
+                <path d="M176 46C168 29 152 20 137 22C126 24 121 31 112 31C103 23 88 21 79 30C71 38 70 51 70 63C100 46 140 38 176 46Z" stroke="#ffe9d2" stroke-width="1.7" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="ca-c3"><path d="M116 113C111 125 98 134 85 130C75 126 72 109 75 96C88 107 102 112 116 113Z"/></clipPath>
+              <g clip-path="url(#ca-c3)" fill="none">
+                <path d="M116 113C111 125 98 134 85 130C75 126 72 109 75 96C88 107 102 112 116 113Z" fill="url(#ca-fin)"/>
+                <path d="M111.9 111.2Q108.8 125.8 101.9 139.1M107.7 109.7Q104.5 124.2 97.7 137.3M103.4 108.1Q100.3 122.5 93.4 135.6M99.2 106.6Q96.1 120.9 89.2 133.8M95 105Q91.9 119.2 85 132M90.8 103.4Q87.7 117.5 80.8 130.2M86.6 101.9Q83.4 115.9 76.6 128.4M82.3 100.3Q79.2 114.2 72.3 126.7M78.1 98.8Q75 112.5 68.1 124.9" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M116 113C111 125 98 134 85 130C75 126 72 109 75 96C88 107 102 112 116 113Z" stroke="#1c0f0d" stroke-width="6"/>
+                <path d="M116 113C111 125 98 134 85 130C75 126 72 109 75 96C88 107 102 112 116 113Z" stroke="#ffe9d2" stroke-width="1.7" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="ca-c4"><path d="M162 112C162 127 151 142 137 145C131 137 134 121 144 113Z"/></clipPath>
+              <g clip-path="url(#ca-c4)" fill="none">
+                <path d="M162 112C162 127 151 142 137 145C131 137 134 121 144 113Z" fill="url(#ca-fin)"/>
+                <path d="M158.8 112.1Q156.3 130.6 148.2 147.3M156.3 112.3Q153.2 130.1 144.5 146M153.8 112.4Q150.1 129.7 140.8 144.7M151.3 112.6Q146.9 129.2 137.2 143.3M148.8 112.8Q143.8 128.8 133.5 142M146.3 112.9Q140.6 128.3 129.8 140.7" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M162 112C162 127 151 142 137 145C131 137 134 121 144 113Z" stroke="#1c0f0d" stroke-width="6"/>
+                <path d="M162 112C162 127 151 142 137 145C131 137 134 121 144 113Z" stroke="#ffe9d2" stroke-width="1.7" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g clip-path="url(#ca-clip)">
+              <path d="M213 81C210 64 192 46 160 40C128 34 92 45 66 65C60 69 54 70 48 70L48 87C54 87 60 89 66 93C92 112 126 121 158 115C188 109 209 98 213 81Z" fill="url(#ca-body)"/>
+              <path d="M213 81C210 64 192 46 160 40C128 34 92 45 66 65C60 69 54 70 48 70L48 87C54 87 60 89 66 93C92 112 126 121 158 115C188 109 209 98 213 81Z" fill="url(#ca-scales)"/>
+              <g fill="url(#ca-band)" stroke="#1c0f0d" stroke-width="2.6" stroke-linejoin="round"><path d="M178 30C167 48 164 64 168 79C171 93 169 107 164 122L180 120C187 106 187 93 184 80C181 66 183 54 192 42Z"/><path d="M103 28C105 46 104 57 106 68C109 82 105 98 103 124L121 126C125 109 127 99 137 87C142 80 141 71 133 62C126 54 124 44 125 28Z"/><path d="M59 56C55 69 55 86 59 100L71 104C66 88 66 70 71 52Z"/></g>
+              <path d="M163 62C159 72 159 88 163 100" fill="none" stroke="#5a1a03" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M213 81C210 64 192 46 160 40C128 34 92 45 66 65C60 69 54 70 48 70L48 87C54 87 60 89 66 93C92 112 126 121 158 115C188 109 209 98 213 81Z" fill="url(#ca-shade)"/>
+              <path d="M213 81C210 64 192 46 160 40C128 34 92 45 66 65C60 69 54 70 48 70L48 87C54 87 60 89 66 93C92 112 126 121 158 115C188 109 209 98 213 81Z" fill="url(#ca-gloss)"/>
+            </g>
+            <path d="M213 81C210 64 192 46 160 40C128 34 92 45 66 65C60 69 54 70 48 70L48 87C54 87 60 89 66 93C92 112 126 121 158 115C188 109 209 98 213 81Z" fill="none" stroke="url(#ca-line)" stroke-width="1"/>
+            <path d="M212 83C208 86.5 203 87 198.5 85.5" fill="none" stroke="#4a1503" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="206.5" cy="70" r=".9" fill="#5a1a03"/>
+            <g>
+              <circle cx="196" cy="71" r="7.6" fill="#160b08"/>
+              <circle cx="196" cy="71" r="6.4" fill="url(#ca-iris)"/>
+              <circle cx="196.5" cy="71" r="4.1" fill="#07060a"/>
+              <path d="M191.4 74.2A5.6 5.6 0 0 0 200.7 74" fill="none" stroke="#ffcf8a" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>
+              <ellipse cx="198.3" cy="68.4" rx="1.7" ry="1.4" fill="#fff"/>
+              <circle cx="194" cy="73.3" r="0.7" fill="#fff" fill-opacity=".7"/>
+            </g>
+            <g class="fish-pec" opacity="0.96">
+              <clipPath id="ca-c5"><path d="M162 78C150 72 133 76 124 88C118 98 123 109 136 109C149 109 160 101 164 91Z"/></clipPath>
+              <g clip-path="url(#ca-c5)" fill="none">
+                <path d="M162 78C150 72 133 76 124 88C118 98 123 109 136 109C149 109 160 101 164 91Z" fill="url(#ca-pec)"/>
+                <path d="M163 80.6Q142.6 77.5 122.2 74.3M163 81.8Q142.8 80.4 122.7 79M163 83.1Q143.1 83.4 123.1 83.7M163 84.3Q143.3 86.3 123.6 88.3M163 85.5Q143.5 89.3 124 93M163 86.7Q143.7 92.2 124.4 97.7M163 87.9Q143.9 95.1 124.9 102.3M163 89.2Q144.2 98.1 125.3 107M163 90.4Q144.4 101 125.8 111.7" stroke="#7a2606" stroke-opacity="0.45" stroke-width=".8"/>
+                <path d="M162 78C150 72 133 76 124 88C118 98 123 109 136 109C149 109 160 101 164 91Z" stroke="#1c0f0d" stroke-width="5.5"/>
+                <path d="M162 78C150 72 133 76 124 88C118 98 123 109 136 109C149 109 160 101 164 91Z" stroke="#ffe9d2" stroke-width="1.6" stroke-opacity=".75"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div id="fish-nemo-b" class="fish" data-species="nemo">
+        <svg viewBox="0 0 240 160" style="--tail:62px 104px;--pec:159px 86px">
+          <defs>
+            <linearGradient id="cb-body" x2="0" y2="1"><stop offset="0" stop-color="#d8420a"/><stop offset="0.3" stop-color="#f8640f"/><stop offset="0.62" stop-color="#ff8426"/><stop offset="1" stop-color="#ffb464"/></linearGradient>
+            <linearGradient id="cb-fin" x2="0" y2="1"><stop offset="0" stop-color="#e24e0a"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient>
+            <linearGradient id="cb-pec" x2="0" y2="1"><stop offset="0" stop-color="#ff8a2b" stop-opacity="0.95"/><stop offset="1" stop-color="#ffb45e" stop-opacity="0.78"/></linearGradient>
+            <linearGradient id="cb-band" x2="0" y2="1"><stop offset="0" stop-color="#dfe8f2"/><stop offset="0.35" stop-color="#ffffff"/><stop offset="0.75" stop-color="#eef1f6"/><stop offset="1" stop-color="#b9c3d4"/></linearGradient>
+            <linearGradient id="cb-shade" x2="0" y2="1"><stop offset="0" stop-color="#7a1a00" stop-opacity="0.5"/><stop offset="0.26" stop-color="#7a1a00" stop-opacity="0"/><stop offset="0.6" stop-color="#a63a08" stop-opacity="0"/><stop offset="1" stop-color="#8a2400" stop-opacity="0.55"/></linearGradient>
+            <radialGradient id="cb-gloss" cx=".64" cy=".22" r=".3"><stop offset="0" stop-color="#ffe3b0" stop-opacity="0.42"/><stop offset="1" stop-color="#ffb45e" stop-opacity="0"/></radialGradient>
+            <radialGradient id="cb-iris" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#ffb25a"/><stop offset="0.7" stop-color="#c75a16"/><stop offset="1" stop-color="#5b2107"/></radialGradient>
+            <linearGradient id="cb-line" x2="1" y2="0"><stop offset="0.06" stop-color="#4a1503" stop-opacity="0"/><stop offset="0.25" stop-color="#4a1503" stop-opacity="0.6"/></linearGradient>
+            <pattern id="cb-scales" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M7 0Q2.6 1.5 7 3M3.5 3Q-.9 4.5 3.5 6" fill="none" stroke="#8a2c04" stroke-opacity="0.26" stroke-width=".55"/></pattern>
+            <clipPath id="cb-clip"><path d="M211 66C205 47 184 33 156 34C122 35 91 55 71 82C65 90 59 95 51 97L57 115C65 112 72 112 80 114C108 125 147 123 175 107C196 95 211 83 211 66Z"/></clipPath>
+          </defs>
+          <g class="fish-bubbles" fill="none" stroke="#d6f1ff" stroke-linecap="round">
+            <g><circle cx="213" cy="46" r="3.2" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M211.2 45.4A1.9 1.9 0 0 1 212.7 44.1" stroke-width=".8"/></g>
+            <g><circle cx="206" cy="32" r="2.1" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M204.8 31.6A1.3 1.3 0 0 1 205.8 30.7" stroke-width=".8"/></g>
+            <g><circle cx="198" cy="18" r="4.2" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M195.7 17.2A2.5 2.5 0 0 1 197.6 15.5" stroke-width=".8"/></g>
+            <g><circle cx="186" cy="6" r="2.6" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M184.6 5.5A1.6 1.6 0 0 1 185.7 4.4" stroke-width=".8"/></g>
+            <g><circle cx="180" cy="-8" r="1.7" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M179.1 -8.3A1 1 0 0 1 179.8 -9" stroke-width=".8"/></g>
+          </g>
+          <g class="fish-swim">
+            <g class="fish-tail">
+              <clipPath id="cb-c1"><path d="M60 95C48 93 32 84 19 88C10 96 11 108 18 116C21 127 31 138 44 139C54 134 60 124 65 113Z"/></clipPath>
+              <g clip-path="url(#cb-c1)" fill="none">
+                <path d="M60 95C48 93 32 84 19 88C10 96 11 108 18 116C21 127 31 138 44 139C54 134 60 124 65 113Z" fill="url(#cb-fin)"/>
+                <path d="M60.2 96.7Q34.8 90.8 9.5 84.9M60.5 98.2Q36.5 94.5 12.4 90.7M60.9 99.6Q38.1 98.1 15.3 96.5M61.3 101.1Q39.7 101.7 18.2 102.4M61.6 102.5Q41.4 105.4 21.1 108.2M62 104Q43 109 24 114M62.4 105.5Q44.6 112.6 26.9 119.8M62.7 106.9Q46.3 116.3 29.8 125.6M63.1 108.4Q47.9 119.9 32.7 131.5M63.5 109.8Q49.5 123.5 35.6 137.3M63.8 111.3Q51.2 127.2 38.5 143.1" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M60 95C48 93 32 84 19 88C10 96 11 108 18 116C21 127 31 138 44 139C54 134 60 124 65 113Z" stroke="#1c0f0d" stroke-width="9"/>
+                <path d="M60 95C48 93 32 84 19 88C10 96 11 108 18 116C21 127 31 138 44 139C54 134 60 124 65 113Z" stroke="#ffe9d2" stroke-width="2.4" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="cb-c2"><path d="M176 39C167 21 148 11 131 15C120 18 115 26 106 29C95 27 81 35 75 48C71 58 71 70 70 84C92 56 128 36 176 39Z"/></clipPath>
+              <g clip-path="url(#cb-c2)" fill="none">
+                <path d="M176 39C167 21 148 11 131 15C120 18 115 26 106 29C95 27 81 35 75 48C71 58 71 70 70 84C92 56 128 36 176 39Z" fill="url(#cb-fin)"/>
+                <path d="M167.2 41.2Q160.9 22.3 151.1 5M161.5 43.5Q155.2 24.4 145.2 7M155.9 45.9Q149.4 26.6 139.3 9M150.2 48.2Q143.6 28.8 133.4 11M144.6 50.6Q137.9 31 127.5 13M138.9 52.9Q132.1 33.1 121.6 15M133.3 55.3Q126.3 35.3 115.8 17M127.6 57.6Q120.6 37.5 109.9 19M122 60Q114.8 39.7 104 21M116.4 62.4Q109 41.8 98.1 23M110.7 64.7Q103.3 44 92.2 25M105.1 67.1Q97.5 46.2 86.4 27M99.4 69.4Q91.8 48.4 80.5 29M93.8 71.8Q86 50.5 74.6 31M88.1 74.1Q80.2 52.7 68.7 33M82.5 76.5Q74.5 54.9 62.8 35M76.8 78.8Q68.7 57.1 56.9 37" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M176 39C167 21 148 11 131 15C120 18 115 26 106 29C95 27 81 35 75 48C71 58 71 70 70 84C92 56 128 36 176 39Z" stroke="#1c0f0d" stroke-width="6"/>
+                <path d="M176 39C167 21 148 11 131 15C120 18 115 26 106 29C95 27 81 35 75 48C71 58 71 70 70 84C92 56 128 36 176 39Z" stroke="#ffe9d2" stroke-width="1.7" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="cb-c3"><path d="M126 119C122 132 110 143 97 140C87 136 82 124 83 112C96 118 112 121 126 119Z"/></clipPath>
+              <g clip-path="url(#cb-c3)" fill="none">
+                <path d="M126 119C122 132 110 143 97 140C87 136 82 124 83 112C96 118 112 121 126 119Z" fill="url(#cb-fin)"/>
+                <path d="M121.8 118.7Q119.8 133.7 114 147.7M117.5 118Q115.7 133 110 147M113.2 117.3Q111.5 132.3 106 146.3M108.8 116.7Q107.4 131.6 102 145.7M104.5 116Q103.2 130.9 98 145M100.2 115.3Q99 130.2 94 144.3M95.8 114.7Q94.9 129.6 90 143.7M91.5 114Q90.7 128.9 86 143M87.2 113.3Q86.6 128.2 82 142.3" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M126 119C122 132 110 143 97 140C87 136 82 124 83 112C96 118 112 121 126 119Z" stroke="#1c0f0d" stroke-width="6"/>
+                <path d="M126 119C122 132 110 143 97 140C87 136 82 124 83 112C96 118 112 121 126 119Z" stroke="#ffe9d2" stroke-width="1.7" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="cb-c4"><path d="M168 109C170 124 163 140 150 145C143 138 144 122 151 115Z"/></clipPath>
+              <g clip-path="url(#cb-c4)" fill="none">
+                <path d="M168 109C170 124 163 140 150 145C143 138 144 122 151 115Z" fill="url(#cb-fin)"/>
+                <path d="M164.8 110.4Q166.4 128.4 162 145.8M162.5 111.3Q163.2 128.8 158 145.5M160.2 112.1Q160 129.2 154 145.2M157.8 112.9Q156.8 129.6 150 144.8M155.5 113.8Q153.6 130 146 144.5M153.2 114.6Q150.4 130.4 142 144.2" stroke="#7a2606" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M168 109C170 124 163 140 150 145C143 138 144 122 151 115Z" stroke="#1c0f0d" stroke-width="6"/>
+                <path d="M168 109C170 124 163 140 150 145C143 138 144 122 151 115Z" stroke="#ffe9d2" stroke-width="1.7" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g clip-path="url(#cb-clip)">
+              <path d="M211 66C205 47 184 33 156 34C122 35 91 55 71 82C65 90 59 95 51 97L57 115C65 112 72 112 80 114C108 125 147 123 175 107C196 95 211 83 211 66Z" fill="url(#cb-body)"/>
+              <path d="M211 66C205 47 184 33 156 34C122 35 91 55 71 82C65 90 59 95 51 97L57 115C65 112 72 112 80 114C108 125 147 123 175 107C196 95 211 83 211 66Z" fill="url(#cb-scales)"/>
+              <g fill="url(#cb-band)" stroke="#1c0f0d" stroke-width="2.6" stroke-linejoin="round"><path d="M168 24C157 42 157 56 163 69C170 83 172 97 171 116L188 108C187 92 183 80 177 66C173 54 175 42 184 32Z"/><path d="M96 40C101 56 104 66 111 76C117 90 114 106 111 130L129 132C133 113 137 103 144 91C147 81 140 71 131 62C123 52 120 40 122 26Z"/><path d="M62 80C62 94 66 106 73 118L86 122C77 106 74 92 78 70Z"/></g>
+              <path d="M158 54C156 65 159 81 165 93" fill="none" stroke="#5a1a03" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M211 66C205 47 184 33 156 34C122 35 91 55 71 82C65 90 59 95 51 97L57 115C65 112 72 112 80 114C108 125 147 123 175 107C196 95 211 83 211 66Z" fill="url(#cb-shade)"/>
+              <path d="M211 66C205 47 184 33 156 34C122 35 91 55 71 82C65 90 59 95 51 97L57 115C65 112 72 112 80 114C108 125 147 123 175 107C196 95 211 83 211 66Z" fill="url(#cb-gloss)"/>
+            </g>
+            <path d="M211 66C205 47 184 33 156 34C122 35 91 55 71 82C65 90 59 95 51 97L57 115C65 112 72 112 80 114C108 125 147 123 175 107C196 95 211 83 211 66Z" fill="none" stroke="url(#cb-line)" stroke-width="1"/>
+            <path d="M209.5 69.5C205 75 199 76.5 193.5 74" fill="none" stroke="#4a1503" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="205" cy="55" r=".9" fill="#5a1a03"/>
+            <g>
+              <circle cx="191.5" cy="59.5" r="8.6" fill="#160b08"/>
+              <circle cx="191.5" cy="59.5" r="7.2" fill="url(#cb-iris)"/>
+              <circle cx="192" cy="59.5" r="4.6" fill="#07060a"/>
+              <path d="M186.3 63.1A6.4 6.4 0 0 0 196.8 62.9" fill="none" stroke="#ffcf8a" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>
+              <ellipse cx="194.1" cy="56.6" rx="1.9" ry="1.5" fill="#fff"/>
+              <circle cx="189.3" cy="62.1" r="0.8" fill="#fff" fill-opacity=".7"/>
+            </g>
+            <g class="fish-pec" opacity="0.96">
+              <clipPath id="cb-c5"><path d="M160 79C152 74 143 77 140 84C138 92 144 97 151 95C157 93 161 89 162 86Z"/></clipPath>
+              <g clip-path="url(#cb-c5)" fill="none">
+                <path d="M160 79C152 74 143 77 140 84C138 92 144 97 151 95C157 93 161 89 162 86Z" fill="url(#cb-pec)"/>
+                <path d="M161 80.6Q148.8 78.4 136.5 76.2M161 81.8Q149.3 81.1 137.5 80.5M161 82.9Q149.8 83.9 138.5 84.8M161 84.1Q150.3 86.6 139.5 89.2M161 85.3Q150.8 89.4 140.5 93.5M161 86.4Q151.3 92.1 141.5 97.8" stroke="#7a2606" stroke-opacity="0.45" stroke-width=".8"/>
+                <path d="M160 79C152 74 143 77 140 84C138 92 144 97 151 95C157 93 161 89 162 86Z" stroke="#1c0f0d" stroke-width="5.5"/>
+                <path d="M160 79C152 74 143 77 140 84C138 92 144 97 151 95C157 93 161 89 162 86Z" stroke="#ffe9d2" stroke-width="1.6" stroke-opacity=".75"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div id="fish-anti-a" class="fish" data-species="anti">
+        <svg viewBox="0 0 240 160" style="--tail:50px 83px;--pec:163px 92px">
+          <defs>
+            <linearGradient id="ta-body" x2="0" y2="1"><stop offset="0" stop-color="#0b2fb8"/><stop offset="0.34" stop-color="#1650e6"/><stop offset="0.68" stop-color="#2b78ff"/><stop offset="1" stop-color="#66a8ff"/></linearGradient>
+            <linearGradient id="ta-fin" x2="0" y2="1"><stop offset="0" stop-color="#1650e6"/><stop offset="1" stop-color="#0b2fb8"/></linearGradient>
+            <linearGradient id="ta-yel" x1="1" x2="0"><stop offset="0" stop-color="#f5b400"/><stop offset="0.6" stop-color="#ffd52e"/><stop offset="1" stop-color="#ffe978"/></linearGradient>
+            <linearGradient id="ta-pec" x2="1" y2="0"><stop offset="0" stop-color="#ffd83a" stop-opacity="0.95"/><stop offset="0.5" stop-color="#ffd83a" stop-opacity="0.82"/><stop offset="1" stop-color="#2b78ff" stop-opacity="0.8"/></linearGradient>
+            <linearGradient id="ta-ink" x2="0" y2="1"><stop offset="0" stop-color="#0a0f2a"/><stop offset="1" stop-color="#04061a"/></linearGradient>
+            <linearGradient id="ta-shade" x2="0" y2="1"><stop offset="0" stop-color="#020a4a" stop-opacity="0.5"/><stop offset="0.25" stop-color="#020a4a" stop-opacity="0"/><stop offset="0.58" stop-color="#0a2a9c" stop-opacity="0"/><stop offset="1" stop-color="#0a2a9c" stop-opacity="0.6"/></linearGradient>
+            <radialGradient id="ta-gloss" cx=".62" cy=".2" r=".32"><stop offset="0" stop-color="#8fd0ff" stop-opacity="0.42"/><stop offset="1" stop-color="#5fb0ff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="ta-iris" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#ffe08a"/><stop offset="0.6" stop-color="#b97a1c"/><stop offset="1" stop-color="#2b1a08"/></radialGradient>
+            <linearGradient id="ta-line" x2="1" y2="0"><stop offset="0.06" stop-color="#03082a" stop-opacity="0"/><stop offset="0.25" stop-color="#03082a" stop-opacity="0.6"/></linearGradient>
+            <pattern id="ta-scales" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M7 0Q2.6 1.5 7 3M3.5 3Q-.9 4.5 3.5 6" fill="none" stroke="#cfe6ff" stroke-opacity="0.14" stroke-width=".55"/></pattern>
+            <clipPath id="ta-clip"><path d="M217 88C212 76 198 57 173 46C138 32 96 40 64 69C58 74 52 76 45 76L45 91C52 91 58 92 64 97C94 125 138 135 172 121C196 111 211 100 217 88Z"/></clipPath>
+          </defs>
+          <g class="fish-bubbles" fill="none" stroke="#d6f1ff" stroke-linecap="round">
+            <g><circle cx="218" cy="68" r="3.2" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M216.2 67.4A1.9 1.9 0 0 1 217.7 66.1" stroke-width=".8"/></g>
+            <g><circle cx="212" cy="52" r="2.1" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M210.8 51.6A1.3 1.3 0 0 1 211.8 50.7" stroke-width=".8"/></g>
+            <g><circle cx="204" cy="36" r="4.2" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M201.7 35.2A2.5 2.5 0 0 1 203.6 33.5" stroke-width=".8"/></g>
+            <g><circle cx="194" cy="22" r="2.6" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M192.6 21.5A1.6 1.6 0 0 1 193.7 20.4" stroke-width=".8"/></g>
+            <g><circle cx="188" cy="8" r="1.7" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M187.1 7.7A1 1 0 0 1 187.8 7" stroke-width=".8"/></g>
+          </g>
+          <g class="fish-swim">
+            <g class="fish-tail">
+              <clipPath id="ta-c1"><path d="M54 75C40 66 25 50 9 40C14 56 17 70 17 83C17 97 14 111 9 127C25 117 40 101 54 92Z"/></clipPath>
+              <g clip-path="url(#ta-c1)" fill="none">
+                <path d="M54 75C40 66 25 50 9 40C14 56 17 70 17 83C17 97 14 111 9 127C25 117 40 101 54 92Z" fill="url(#ta-yel)"/>
+                <path d="M54 78.5Q30 64.9 6 51.2M54 79.5Q30 68.6 6 57.7M54 80.5Q30 72.3 6 64.1M54 81.5Q30 76 6 70.6M54 82.5Q30 79.8 6 77M54 83.5Q30 83.5 6 83.5M54 84.5Q30 87.2 6 90M54 85.5Q30 91 6 96.4M54 86.5Q30 94.7 6 102.9M54 87.5Q30 98.4 6 109.3M54 88.5Q30 102.1 6 115.8" stroke="#8a5a00" stroke-opacity="0.42" stroke-width=".8"/>
+                <path d="M56 73C40 63 25 48 7 37L15 57C28 65 42 76 56 80ZM56 94C40 104 25 119 7 130L15 110C28 102 42 91 56 87Z" fill="#070b1e"/>
+                <path d="M54 75C40 66 25 50 9 40C14 56 17 70 17 83C17 97 14 111 9 127C25 117 40 101 54 92Z" stroke="#8fd0ff" stroke-width="1.2" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="ta-c2"><path d="M184 52C175 34 152 23 125 23C97 23 74 36 60 58C58 64 59 69 60 74C90 44 140 34 184 52Z"/></clipPath>
+              <g clip-path="url(#ta-c2)" fill="none">
+                <path d="M184 52C175 34 152 23 125 23C97 23 74 36 60 58C58 64 59 69 60 74C90 44 140 34 184 52Z" fill="url(#ta-fin)"/>
+                <path d="M177.4 52.4Q172.2 32.8 163.2 14.7M172.1 53.2Q166.8 33.9 157.7 16M166.8 54Q161.3 35 152.1 17.4M161.5 54.9Q155.9 36.1 146.6 18.8M156.3 55.7Q150.5 37.1 141 20.1M151 56.5Q145.1 38.2 135.5 21.5M145.7 57.3Q139.7 39.3 130 22.9M140.5 58.1Q134.2 40.3 124.4 24.2M135.2 59Q128.8 41.4 118.9 25.6M129.9 59.8Q123.4 42.5 113.3 27M124.6 60.6Q118 43.5 107.8 28.3M119.4 61.4Q112.6 44.6 102.2 29.7M114.1 62.2Q107.1 45.7 96.7 31M108.8 63Q101.7 46.7 91.1 32.4M103.5 63.9Q96.3 47.8 85.6 33.8M98.3 64.7Q90.9 48.9 80 35.1M93 65.5Q85.4 49.9 74.5 36.5M87.7 66.3Q80 51 69 37.9M82.5 67.1Q74.6 52.1 63.4 39.2M77.2 68Q69.2 53.1 57.9 40.6M71.9 68.8Q63.7 54.2 52.3 42M66.6 69.6Q58.3 55.2 46.8 43.3" stroke="#04103c" stroke-opacity="0.5" stroke-width=".8"/>
+                <path d="M184 52C175 34 152 23 125 23C97 23 74 36 60 58C58 64 59 69 60 74C90 44 140 34 184 52Z" stroke="#070b1e" stroke-width="6"/>
+                <path d="M184 52C175 34 152 23 125 23C97 23 74 36 60 58C58 64 59 69 60 74C90 44 140 34 184 52Z" stroke="#8fd0ff" stroke-width="1.4" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="ta-c3"><path d="M146 127C126 142 92 139 71 120C62 111 59 102 59 93C84 117 116 129 146 127Z"/></clipPath>
+              <g clip-path="url(#ta-c3)" fill="none">
+                <path d="M146 127C126 142 92 139 71 120C62 111 59 102 59 93C84 117 116 129 146 127Z" fill="url(#ta-fin)"/>
+                <path d="M139.6 126.1Q136.3 138.4 129.4 149.1M134.7 124.3Q131.2 136.7 124.1 147.4M129.8 122.5Q126.2 134.9 118.9 145.6M124.9 120.7Q121.1 133.1 113.6 143.9M120.1 118.8Q116 131.4 108.4 142.1M115.2 117Q110.9 129.6 103.1 140.4M110.3 115.2Q105.9 127.9 97.9 138.6M105.4 113.4Q100.8 126.1 92.6 136.9M100.6 111.6Q95.7 124.3 87.4 135.1M95.7 109.8Q90.6 122.6 82.1 133.4M90.8 108Q85.6 120.8 76.9 131.6M85.9 106.2Q80.5 119 71.6 129.9M81.1 104.3Q75.4 117.3 66.4 128.1M76.2 102.5Q70.3 115.5 61.1 126.4M71.3 100.7Q65.3 113.8 55.9 124.6M66.4 98.9Q60.2 112 50.6 122.9" stroke="#04103c" stroke-opacity="0.5" stroke-width=".8"/>
+                <path d="M146 127C126 142 92 139 71 120C62 111 59 102 59 93C84 117 116 129 146 127Z" stroke="#070b1e" stroke-width="6"/>
+                <path d="M146 127C126 142 92 139 71 120C62 111 59 102 59 93C84 117 116 129 146 127Z" stroke="#8fd0ff" stroke-width="1.4" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="ta-c4"><path d="M168 121C164 133 155 141 147 141C146 134 150 126 156 122Z"/></clipPath>
+              <g clip-path="url(#ta-c4)" fill="none">
+                <path d="M168 121C164 133 155 141 147 141C146 134 150 126 156 122Z" fill="url(#ta-fin)"/>
+                <path d="M164.9 121.1Q159.7 132.3 154.5 143.5M162.6 121.4Q157.1 131.9 151.5 142.5M160.4 121.6Q154.4 131.6 148.5 141.5M158.1 121.9Q151.8 131.2 145.5 140.5" stroke="#04103c" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M168 121C164 133 155 141 147 141C146 134 150 126 156 122Z" stroke="#070b1e" stroke-width="3"/>
+              </g>
+            </g>
+            <g clip-path="url(#ta-clip)">
+              <path d="M217 88C212 76 198 57 173 46C138 32 96 40 64 69C58 74 52 76 45 76L45 91C52 91 58 92 64 97C94 125 138 135 172 121C196 111 211 100 217 88Z" fill="url(#ta-body)"/>
+              <path d="M203 72C190 54 156 43 120 46C90 49 66 64 44 74L44 93C62 92 78 102 98 108C118 114 138 108 145 97C149 90 143 84 132 84C152 76 180 80 200 80ZM137 66C118 58 94 65 82 81C93 95 112 100 126 93C132 87 122 82 128 77C134 74 141 71 137 66Z" fill="url(#ta-ink)" fill-rule="evenodd" stroke="#7cc4ff" stroke-opacity=".3" stroke-width=".9"/>
+              <path d="M217 88C212 76 198 57 173 46C138 32 96 40 64 69C58 74 52 76 45 76L45 91C52 91 58 92 64 97C94 125 138 135 172 121C196 111 211 100 217 88Z" fill="url(#ta-scales)"/>
+              <path d="M172 72C168 82 169 98 174 108" fill="none" stroke="#041a5c" stroke-opacity=".6" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M217 88C212 76 198 57 173 46C138 32 96 40 64 69C58 74 52 76 45 76L45 91C52 91 58 92 64 97C94 125 138 135 172 121C196 111 211 100 217 88Z" fill="url(#ta-shade)"/>
+              <path d="M217 88C212 76 198 57 173 46C138 32 96 40 64 69C58 74 52 76 45 76L45 91C52 91 58 92 64 97C94 125 138 135 172 121C196 111 211 100 217 88Z" fill="url(#ta-gloss)"/>
+            </g>
+            <path d="M56 83.5L67 82.5" fill="none" stroke="#ffe27a" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M217 88C212 76 198 57 173 46C138 32 96 40 64 69C58 74 52 76 45 76L45 91C52 91 58 92 64 97C94 125 138 135 172 121C196 111 211 100 217 88Z" fill="none" stroke="url(#ta-line)" stroke-width="1"/>
+            <path d="M216 89C212 91.5 208 92 204.5 91" fill="none" stroke="#03082a" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="207" cy="78" r=".9" fill="#03082a"/>
+            <g>
+              <circle cx="194" cy="74" r="7" fill="#160b08"/>
+              <circle cx="194" cy="74" r="5.9" fill="url(#ta-iris)"/>
+              <circle cx="194.4" cy="74" r="3.8" fill="#07060a"/>
+              <path d="M189.8 76.9A5.2 5.2 0 0 0 198.3 76.8" fill="none" stroke="#ffe9a8" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>
+              <ellipse cx="196.1" cy="71.6" rx="1.5" ry="1.3" fill="#fff"/>
+              <circle cx="192.2" cy="76.1" r="0.6" fill="#fff" fill-opacity=".7"/>
+            </g>
+            <g class="fish-pec" opacity="0.94">
+              <clipPath id="ta-c5"><path d="M164 86C152 82 136 86 127 97C126 108 139 114 151 110C160 106 166 99 166 92Z"/></clipPath>
+              <g clip-path="url(#ta-c5)" fill="none">
+                <path d="M164 86C152 82 136 86 127 97C126 108 139 114 151 110C160 106 166 99 166 92Z" fill="url(#ta-pec)"/>
+                <path d="M165 87.4Q143.9 88.5 122.9 89.7M165 88.2Q144.8 90.6 124.7 93M165 88.9Q145.7 92.6 126.4 96.3M165 89.7Q146.6 94.7 128.2 99.7M165 90.5Q147.5 96.8 130 103M165 91.3Q148.4 98.8 131.8 106.3M165 92.1Q149.3 100.9 133.6 109.7M165 92.8Q150.2 102.9 135.3 113M165 93.6Q151.1 105 137.1 116.3" stroke="#7a5200" stroke-opacity="0.5" stroke-width=".8"/>
+                <path d="M164 86C152 82 136 86 127 97C126 108 139 114 151 110C160 106 166 99 166 92Z" stroke="#0b1c56" stroke-width="1.6"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div id="fish-anti-b" class="fish" data-species="anti">
+        <svg viewBox="0 0 240 160" style="--tail:50px 58px;--pec:156px 96px">
+          <defs>
+            <linearGradient id="tb-body" x2="0" y2="1"><stop offset="0" stop-color="#0a3fc4"/><stop offset="0.34" stop-color="#1a68ee"/><stop offset="0.68" stop-color="#3d93ff"/><stop offset="1" stop-color="#86c4ff"/></linearGradient>
+            <linearGradient id="tb-fin" x2="0" y2="1"><stop offset="0" stop-color="#1a68ee"/><stop offset="1" stop-color="#0a3fc4"/></linearGradient>
+            <linearGradient id="tb-yel" x1="1" x2="0"><stop offset="0" stop-color="#f5b400"/><stop offset="0.6" stop-color="#ffd52e"/><stop offset="1" stop-color="#ffe978"/></linearGradient>
+            <linearGradient id="tb-pec" x2="1" y2="0"><stop offset="0" stop-color="#ffd83a" stop-opacity="0.95"/><stop offset="0.5" stop-color="#ffd83a" stop-opacity="0.82"/><stop offset="1" stop-color="#3d93ff" stop-opacity="0.8"/></linearGradient>
+            <linearGradient id="tb-ink" x2="0" y2="1"><stop offset="0" stop-color="#0a0f2a"/><stop offset="1" stop-color="#04061a"/></linearGradient>
+            <linearGradient id="tb-shade" x2="0" y2="1"><stop offset="0" stop-color="#020a4a" stop-opacity="0.5"/><stop offset="0.25" stop-color="#020a4a" stop-opacity="0"/><stop offset="0.58" stop-color="#0a2a9c" stop-opacity="0"/><stop offset="1" stop-color="#0a2a9c" stop-opacity="0.6"/></linearGradient>
+            <radialGradient id="tb-gloss" cx=".62" cy=".2" r=".32"><stop offset="0" stop-color="#8fd0ff" stop-opacity="0.42"/><stop offset="1" stop-color="#5fb0ff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="tb-iris" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#ffe08a"/><stop offset="0.6" stop-color="#b97a1c"/><stop offset="1" stop-color="#2b1a08"/></radialGradient>
+            <linearGradient id="tb-line" x2="1" y2="0"><stop offset="0.06" stop-color="#03082a" stop-opacity="0"/><stop offset="0.25" stop-color="#03082a" stop-opacity="0.6"/></linearGradient>
+            <pattern id="tb-scales" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M7 0Q2.6 1.5 7 3M3.5 3Q-.9 4.5 3.5 6" fill="none" stroke="#cfe6ff" stroke-opacity="0.14" stroke-width=".55"/></pattern>
+            <clipPath id="tb-clip"><path d="M213 113C212 96 200 70 175 53C144 33 104 32 74 51C66 56 58 57 49 53L43 67C52 71 58 77 64 86C84 118 120 141 158 139C186 137 206 126 213 113Z"/></clipPath>
+          </defs>
+          <g class="fish-bubbles" fill="none" stroke="#d6f1ff" stroke-linecap="round">
+            <g><circle cx="216" cy="88" r="3.1" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M214.3 87.4A1.9 1.9 0 0 1 215.7 86.1" stroke-width=".8"/></g>
+            <g><circle cx="212" cy="70" r="2.1" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M210.8 69.6A1.3 1.3 0 0 1 211.8 68.7" stroke-width=".8"/></g>
+            <g><circle cx="205" cy="52" r="4" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M202.8 51.2A2.4 2.4 0 0 1 204.6 49.6" stroke-width=".8"/></g>
+            <g><circle cx="198" cy="36" r="2.5" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M196.6 35.5A1.5 1.5 0 0 1 197.8 34.5" stroke-width=".8"/></g>
+            <g><circle cx="192" cy="20" r="1.7" fill="#bfe8ff" fill-opacity=".1" stroke-width=".7" stroke-opacity=".6"/><path d="M191.1 19.7A1 1 0 0 1 191.8 19" stroke-width=".8"/></g>
+          </g>
+          <g class="fish-swim">
+            <g class="fish-tail">
+              <clipPath id="tb-c1"><path d="M56 52C44 42 32 25 20 11C20 28 18 41 14 54C9 67 4 78 -4 90C14 87 34 79 50 70Z"/></clipPath>
+              <g clip-path="url(#tb-c1)" fill="none">
+                <path d="M56 52C44 42 32 25 20 11C20 28 18 41 14 54C9 67 4 78 -4 90C14 87 34 79 50 70Z" fill="url(#tb-yel)"/>
+                <path d="M54.8 55.5Q34 36.4 13.2 17.2M54.3 56.6Q32.9 40.1 11.5 23.5M53.9 57.7Q31.9 43.8 9.9 29.9M53.4 58.8Q30.8 47.5 8.3 36.3M53 59.9Q29.8 51.3 6.6 42.6M52.5 61Q28.8 55 5 49M52 62.1Q27.7 58.7 3.4 55.4M51.6 63.2Q26.7 62.5 1.7 61.7M51.1 64.3Q25.6 66.2 0.1 68.1M50.7 65.4Q24.6 69.9 -1.5 74.5M50.2 66.5Q23.5 73.6 -3.2 80.8" stroke="#8a5a00" stroke-opacity="0.42" stroke-width=".8"/>
+                <path d="M58 50C44 40 33 23 18 6L20 29C31 39 44 51 57 57ZM50 73C34 82 15 90 -8 93L4 76C18 74 34 70 50 65Z" fill="#070b1e"/>
+                <path d="M56 52C44 42 32 25 20 11C20 28 18 41 14 54C9 67 4 78 -4 90C14 87 34 79 50 70Z" stroke="#8fd0ff" stroke-width="1.2" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="tb-c2"><path d="M187 62C182 41 160 25 132 20C106 16 82 24 65 42C62 47 62 52 63 57C94 32 148 32 187 62Z"/></clipPath>
+              <g clip-path="url(#tb-c2)" fill="none">
+                <path d="M187 62C182 41 160 25 132 20C106 16 82 24 65 42C62 47 62 52 63 57C94 32 148 32 187 62Z" fill="url(#tb-fin)"/>
+                <path d="M180.3 59.9Q180.7 36.9 177.1 14.3M175 59.6Q175.2 37 171.4 14.8M169.7 59.3Q169.7 37.2 165.7 15.4M164.4 59Q164.2 37.3 160 15.9M159.1 58.8Q158.6 37.4 154.2 16.5M153.8 58.5Q153.1 37.5 148.5 17M148.4 58.2Q147.6 37.6 142.8 17.5M143.1 58Q142.1 37.7 137 18.1M137.8 57.7Q136.5 37.8 131.3 18.6M132.5 57.4Q131 37.9 125.6 19.2M127.2 57.1Q125.5 38 119.9 19.7M121.8 56.9Q119.9 38.2 114.1 20.3M116.5 56.6Q114.4 38.3 108.4 20.8M111.2 56.3Q108.9 38.4 102.7 21.4M105.9 56Q103.4 38.5 97 21.9M100.6 55.8Q97.8 38.6 91.2 22.5M95.3 55.5Q92.3 38.7 85.5 23M89.9 55.2Q86.8 38.8 79.8 23.5M84.6 55Q81.2 38.9 74 24.1M79.3 54.7Q75.7 39 68.3 24.6M74 54.4Q70.1 39.1 62.6 25.2M68.7 54.1Q64.6 39.2 56.9 25.7" stroke="#04103c" stroke-opacity="0.5" stroke-width=".8"/>
+                <path d="M187 62C182 41 160 25 132 20C106 16 82 24 65 42C62 47 62 52 63 57C94 32 148 32 187 62Z" stroke="#070b1e" stroke-width="6"/>
+                <path d="M187 62C182 41 160 25 132 20C106 16 82 24 65 42C62 47 62 52 63 57C94 32 148 32 187 62Z" stroke="#8fd0ff" stroke-width="1.4" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="tb-c3"><path d="M130 135C108 145 78 134 63 110C57 100 56 91 58 80C76 108 102 128 130 135Z"/></clipPath>
+              <g clip-path="url(#tb-c3)" fill="none">
+                <path d="M130 135C108 145 78 134 63 110C57 100 56 91 58 80C76 108 102 128 130 135Z" fill="url(#tb-fin)"/>
+                <path d="M125.9 132.4Q118.4 143.8 107.9 152.4M121.6 129.3Q114.1 140.7 103.6 149.3M117.4 126.2Q109.9 137.5 99.4 146.2M113.1 123.1Q105.6 134.4 95.1 143.1M108.9 119.9Q101.4 131.3 90.9 139.9M104.6 116.8Q97.1 128.2 86.6 136.8M100.4 113.7Q92.9 125 82.4 133.7M96.1 110.6Q88.6 121.9 78.1 130.6M91.9 107.4Q84.4 118.8 73.9 127.4M87.6 104.3Q80.1 115.7 69.6 124.3M83.4 101.2Q75.9 112.5 65.4 121.2M79.1 98.1Q71.6 109.4 61.1 118.1M74.9 94.9Q67.4 106.3 56.9 114.9M70.6 91.8Q63.1 103.2 52.6 111.8M66.4 88.7Q58.9 100 48.4 108.7M62.1 85.6Q54.6 96.9 44.1 105.6" stroke="#04103c" stroke-opacity="0.5" stroke-width=".8"/>
+                <path d="M130 135C108 145 78 134 63 110C57 100 56 91 58 80C76 108 102 128 130 135Z" stroke="#070b1e" stroke-width="6"/>
+                <path d="M130 135C108 145 78 134 63 110C57 100 56 91 58 80C76 108 102 128 130 135Z" stroke="#8fd0ff" stroke-width="1.4" stroke-opacity=".75"/>
+              </g>
+            </g>
+            <g class="fish-fin">
+              <clipPath id="tb-c4"><path d="M154 139C148 149 138 156 129 154C129 147 134 141 141 138Z"/></clipPath>
+              <g clip-path="url(#tb-c4)" fill="none">
+                <path d="M154 139C148 149 138 156 129 154C129 147 134 141 141 138Z" fill="url(#tb-fin)"/>
+                <path d="M150.8 138.9Q142.9 148.1 135 157.3M148.3 138.6Q140.6 147.2 133 155.8M145.8 138.4Q138.4 146.3 131 154.3M143.3 138.1Q136.1 145.4 129 152.8" stroke="#04103c" stroke-opacity="0.38" stroke-width=".8"/>
+                <path d="M154 139C148 149 138 156 129 154C129 147 134 141 141 138Z" stroke="#070b1e" stroke-width="3"/>
+              </g>
+            </g>
+            <g clip-path="url(#tb-clip)">
+              <path d="M213 113C212 96 200 70 175 53C144 33 104 32 74 51C66 56 58 57 49 53L43 67C52 71 58 77 64 86C84 118 120 141 158 139C186 137 206 126 213 113Z" fill="url(#tb-body)"/>
+              <path d="M203 89C192 68 162 48 126 44C96 41 72 52 45 50L41 69C58 72 70 85 88 98C105 110 126 112 136 103C142 97 138 89 127 87C149 84 174 90 197 97ZM137 71C120 59 96 58 81 70C88 85 104 96 119 94C127 90 119 82 126 79C133 78 141 76 137 71Z" fill="url(#tb-ink)" fill-rule="evenodd" stroke="#7cc4ff" stroke-opacity=".3" stroke-width=".9"/>
+              <path d="M213 113C212 96 200 70 175 53C144 33 104 32 74 51C66 56 58 57 49 53L43 67C52 71 58 77 64 86C84 118 120 141 158 139C186 137 206 126 213 113Z" fill="url(#tb-scales)"/>
+              <path d="M172 84C166 93 163 109 166 120" fill="none" stroke="#041a5c" stroke-opacity=".6" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M213 113C212 96 200 70 175 53C144 33 104 32 74 51C66 56 58 57 49 53L43 67C52 71 58 77 64 86C84 118 120 141 158 139C186 137 206 126 213 113Z" fill="url(#tb-shade)"/>
+              <path d="M213 113C212 96 200 70 175 53C144 33 104 32 74 51C66 56 58 57 49 53L43 67C52 71 58 77 64 86C84 118 120 141 158 139C186 137 206 126 213 113Z" fill="url(#tb-gloss)"/>
+            </g>
+            <path d="M55 61.5L66 64.5" fill="none" stroke="#ffe27a" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M213 113C212 96 200 70 175 53C144 33 104 32 74 51C66 56 58 57 49 53L43 67C52 71 58 77 64 86C84 118 120 141 158 139C186 137 206 126 213 113Z" fill="none" stroke="url(#tb-line)" stroke-width="1"/>
+            <path d="M212 115C207.5 116.5 203.5 116 200.5 114" fill="none" stroke="#03082a" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="205.5" cy="100" r=".9" fill="#03082a"/>
+            <g>
+              <circle cx="192.5" cy="92" r="7.8" fill="#160b08"/>
+              <circle cx="192.5" cy="92" r="6.6" fill="url(#tb-iris)"/>
+              <circle cx="193" cy="92" r="4.2" fill="#07060a"/>
+              <path d="M187.8 95.3A5.8 5.8 0 0 0 197.3 95.1" fill="none" stroke="#ffe9a8" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>
+              <ellipse cx="194.8" cy="89.3" rx="1.7" ry="1.4" fill="#fff"/>
+              <circle cx="190.5" cy="94.3" r="0.7" fill="#fff" fill-opacity=".7"/>
+            </g>
+            <g class="fish-pec" opacity="0.94">
+              <clipPath id="tb-c5"><path d="M158 90C146 83 130 84 119 93C115 104 126 113 139 112C149 110 158 104 160 97Z"/></clipPath>
+              <g clip-path="url(#tb-c5)" fill="none">
+                <path d="M158 90C146 83 130 84 119 93C115 104 126 113 139 112C149 110 158 104 160 97Z" fill="url(#tb-pec)"/>
+                <path d="M159 91.4Q137.7 87.7 116.4 84M159 92.2Q138.2 90.1 117.3 88M159 92.9Q138.6 92.5 118.2 92M159 93.7Q139.1 94.9 119.1 96M159 94.5Q139.5 97.3 120 100M159 95.3Q139.9 99.6 120.9 104M159 96.1Q140.4 102 121.8 108M159 96.8Q140.8 104.4 122.7 112M159 97.6Q141.3 106.8 123.6 116" stroke="#7a5200" stroke-opacity="0.5" stroke-width=".8"/>
+                <path d="M158 90C146 83 130 84 119 93C115 104 126 113 139 112C149 110 158 104 160 97Z" stroke="#0b1c56" stroke-width="1.6"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
     </div>
 
-    <!-- ── Clownfish variant B (chunkier juvenile, wider stripes) ── -->
-    <div id="fish-popup-nemo-b" class="fish-popup" data-species="nemo" aria-hidden="true">
-      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
-           role="img" aria-label="Stylized clownfish (juvenile)">
-        <!-- Forked tail with two lobes -->
-        <path d="M 20 40 L 4 18 L 14 38 L 4 62 Z"
-              fill="#f37032" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
-        <!-- Rounder body -->
-        <ellipse cx="60" cy="42" rx="40" ry="24"
-                 fill="#f37032" stroke="#1a1a1a" stroke-width="2"/>
-        <!-- Top fin with bumps -->
-        <path d="M 36 22 Q 48 8 56 22 Q 64 8 72 22 Q 80 8 84 22"
-              fill="#f37032" stroke="#1a1a1a" stroke-width="2"
-              stroke-linejoin="round" stroke-linecap="round"/>
-        <!-- Pectoral fin (closer to head) -->
-        <path d="M 72 50 Q 80 64 82 56 Z"
-              fill="#f37032" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/>
-        <!-- Two thick white stripes -->
-        <path d="M 32 25 Q 28 42 33 60 L 44 60 Q 39 42 43 25 Z"
-              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M 70 22 Q 66 42 72 62 L 82 62 Q 77 42 81 22 Z"
-              fill="white" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
-        <!-- Larger eye, friendlier expression -->
-        <circle cx="96" cy="37" r="5" fill="white" stroke="#1a1a1a" stroke-width="1"/>
-        <circle cx="97" cy="37" r="2.5" fill="#1a1a1a"/>
-        <circle cx="98" cy="36" r="0.8" fill="white"/>
-      </svg>
-    </div>
+    <!-- ── Top bar ─────────────────────────────────────────── -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="fish-call" class="brand-glyph" type="button"
+                aria-label="Release a fish" title="Release a fish (F)">
+          <svg viewBox="-16 -16 32 32" aria-hidden="true">
+            <circle r="14.25" fill="none" stroke="currentColor" stroke-opacity=".45"/>
+            <path d="M0-14.2V-11M0 14.2V11M-14.2 0H-11M14.2 0H11" stroke="currentColor" stroke-opacity=".7"/>
+            <g class="brand-needle"><path d="M9 .3C6.6-4.6-.4-5.2-4.4-.6L-8.8-4.4C-7.9-1.5-7.9 1.7-8.8 4.6L-4.4 1C-.4 5.2 6.4 4.8 9 .3Z"/><path d="M3.3-3.6C2.4-1.2 2.5 1.6 3.5 3.9M-1.3-2.9C-2-1-1.9 1.4-1.1 3.3" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="6" cy="-.9" r=".9" fill="#04060b"/></g>
+          </svg>
+        </button>
+        <h1 class="brand-name">Finding Nemo</h1>
+        <span class="brand-version">v2.0</span>
 
-    <!-- ── Blue tang variant A (classic side view) ── -->
-    <div id="fish-popup-anti-a" class="fish-popup" data-species="anti" aria-hidden="true">
-      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
-           role="img" aria-label="Stylized blue tang">
-        <path d="M 18 40 L 2 18 L 2 62 Z"
-              fill="#ffd84a" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
-        <ellipse cx="58" cy="40" rx="42" ry="22"
-                 fill="#1f6fd0" stroke="#0a1a3c" stroke-width="2"/>
-        <path d="M 35 25 Q 75 28 86 38 Q 82 52 38 56 Q 28 40 35 25 Z"
-              fill="#0a1a3c"/>
-        <path d="M 35 19 Q 58 4 80 19 L 78 24 Q 58 12 38 24 Z"
-              fill="#ffd84a" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M 42 61 Q 58 70 74 61 L 72 64 Q 58 70 44 64 Z"
-              fill="#ffd84a" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
-        <circle cx="96" cy="34" r="4.5" fill="white" stroke="#0a1a3c" stroke-width="1"/>
-        <circle cx="97" cy="34" r="2.2" fill="#0a1a3c"/>
-      </svg>
-    </div>
+        <div class="body-anchor">
+          <button id="body-toggle" class="body-pill" type="button"
+                  aria-expanded="false" aria-controls="body-card">
+            <span id="body-name">Loading catalogue</span>
+            <span id="body-meta"></span>
+            <svg class="chevron" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
+          </button>
+          <div id="body-card" class="body-card panel" inert>
+            <h2 id="body-card-name"></h2>
+            <p id="body-card-text"></p>
+            <dl id="body-card-facts" class="facts"></dl>
+          </div>
+        </div>
+      </div>
 
-    <!-- ── Blue tang variant B (lighter, rounder, more cartoony) ── -->
-    <div id="fish-popup-anti-b" class="fish-popup" data-species="anti" aria-hidden="true">
-      <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"
-           role="img" aria-label="Stylized blue tang (juvenile)">
-        <!-- Crescent yellow tail -->
-        <path d="M 22 40 Q 4 16 8 40 Q 4 64 22 40 Z"
-              fill="#ffe066" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
-        <!-- Plumper body, lighter blue -->
-        <ellipse cx="60" cy="42" rx="40" ry="25"
-                 fill="#3a8be0" stroke="#0a1a3c" stroke-width="2"/>
-        <!-- Lighter palette marking — single curved band -->
-        <path d="M 32 28 Q 60 22 84 36 Q 80 52 38 56 Q 28 40 32 28 Z"
-              fill="#0a1a3c" opacity="0.88"/>
-        <!-- Top yellow fin, more arched -->
-        <path d="M 38 22 Q 60 2 82 22 Q 78 30 60 18 Q 42 30 38 22 Z"
-              fill="#ffe066" stroke="#0a1a3c" stroke-width="2" stroke-linejoin="round"/>
-        <!-- Smile -->
-        <path d="M 94 42 Q 100 46 102 41"
-              fill="none" stroke="#0a1a3c" stroke-width="1.4" stroke-linecap="round"/>
-        <!-- Big anime-ish eye -->
-        <circle cx="96" cy="34" r="5.5" fill="white" stroke="#0a1a3c" stroke-width="1"/>
-        <circle cx="97" cy="34" r="3" fill="#0a1a3c"/>
-        <circle cx="98.5" cy="33" r="1.1" fill="white"/>
-      </svg>
-    </div>
-
-    <!-- Corner tags (minimal, no arbitrary numbering) -->
-    <div class="frame frame-top-left">
-      <button id="about-open" class="frame-btn">How it works ↗</button>
-      <span class="tag-sep">·</span>
-      <span class="tag">Planetary pole of inaccessibility</span>
-    </div>
-    <div class="frame frame-top-right">
-      <span class="tag">Finding Nemo&nbsp;&nbsp;/&nbsp;&nbsp;v1.1</span>
-    </div>
-
-    <!-- Hero title -->
-    <header class="hud-header">
-      <h1>Finding Nemo</h1>
-      <p class="subtitle">a visual animation of the nemo point calculation</p>
-      <p id="planet-subtitle" class="planet-subtitle">— loading catalogue —</p>
+      <div class="topbar-right">
+        <button id="grid-toggle" class="ghost-btn" type="button" aria-pressed="false"
+                title="Latitude and longitude grid (G)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13"/></svg>
+          <span>Grid</span>
+        </button>
+        <button id="about-open" class="ghost-btn" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.3a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.6-.8 1.2M8 11.3v.1"/></svg>
+          <span>How it works</span>
+        </button>
+      </div>
     </header>
 
-    <!-- Left HUD: live coords -->
-    <aside class="hud-side hud-left">
-      <div class="metric">
-        <span class="metric-label">Current latitude</span>
-        <span class="metric-value" id="current-lat">—</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Current longitude</span>
-        <span class="metric-value" id="current-lon">—</span>
-      </div>
-    </aside>
+    <!-- ── Bottom deck: results and dock ─────── -->
+    <main class="deck">
+      <section id="hud" class="hud" data-state="idle" aria-label="Search telemetry" inert>
+        <i class="tick tick-tl"></i><i class="tick tick-tr"></i>
+        <i class="tick tick-bl"></i><i class="tick tick-br"></i>
 
-    <!-- Right HUD: progress + radius -->
-    <aside class="hud-side hud-right">
-      <div class="metric">
-        <span class="metric-label">Progress</span>
-        <span class="metric-value" id="progress-pct">0.0%</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">Nemo radius</span>
-        <span class="metric-value" id="nemo-radius">— km</span>
-      </div>
-    </aside>
-
-    <!-- Control panel (bottom-left) -->
-    <section class="hud-panel" id="mission-panel">
-      <div class="panel-header">
-        <span class="panel-title">Mission control</span>
-        <button id="panel-toggle"
-                class="panel-toggle"
-                aria-label="Collapse / expand panel"
-                aria-expanded="true"
-                aria-controls="mission-panel">
-          <span class="chevron" aria-hidden="true">▾</span>
-        </button>
-      </div>
-
-      <!-- Live metrics, only visible on mobile (side HUDs are hidden there) -->
-      <div class="panel-live-metrics" aria-hidden="true">
-        <div class="mini-metric">
-          <span class="mini-label">Lat</span>
-          <span class="mini-value" data-mini="lat">—</span>
+        <p class="hud-title"><span id="hud-title">Ready</span><span id="hud-pct"></span></p>
+        <div class="hud-reading">
+          <p class="hud-distance"><span id="hud-km" class="mono">—</span> <span class="hud-unit">km</span></p>
+          <!-- Sonar scope. While scanning it sweeps; once locked, the rays
+               are the true compass bearings of the nearest shores, north up. -->
+          <svg class="scope" viewBox="-50 -50 100 100" aria-hidden="true">
+            <defs>
+              <linearGradient id="sweep-fade" gradientUnits="userSpaceOnUse" x1="0" y1="-44" x2="-40" y2="-14">
+                <stop offset="0" stop-color="var(--accent)" stop-opacity=".5"/>
+                <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <g class="scope-grid" fill="none">
+              <circle r="44"/><circle r="22"/>
+              <path d="M0-52V-44"/>
+            </g>
+            <g class="scope-sweep">
+              <path d="M0 0V-44A44 44 0 0 0-41.4-15Z" fill="url(#sweep-fade)"/>
+              <path d="M0 0V-44" stroke="var(--accent)"/>
+            </g>
+            <g id="scope-shores" class="scope-shores"></g>
+            <circle class="scope-ping" r="5"/>
+            <circle class="scope-pole" r="3.4"/>
+          </svg>
         </div>
-        <div class="mini-metric">
-          <span class="mini-label">Lon</span>
-          <span class="mini-value" data-mini="lon">—</span>
+        <p id="hud-caption" class="hud-caption"></p>
+        <p class="hud-fix mono"><span id="hud-lat">—</span><span id="hud-lon"></span></p>
+
+        <div class="hud-lock" id="hud-lock" inert>
+          <div class="hud-lock-inner">
+            <p id="hud-note" class="hud-note" hidden></p>
+            <div id="hud-poles" class="hud-poles" role="group" aria-label="Most remote points, ranked"></div>
+            <div class="hud-actions">
+              <button id="result-copy" class="action-btn" type="button">Copy</button>
+              <a id="result-map" class="action-btn" target="_blank" rel="noopener noreferrer" hidden>Open map ↗</a>
+              <button id="result-save" class="action-btn" type="button">Save PNG</button>
+            </div>
+            <p id="hud-telemetry" class="hud-telemetry"></p>
+          </div>
         </div>
-        <div class="mini-metric">
-          <span class="mini-label">Progress</span>
-          <span class="mini-value" data-mini="progress">0%</span>
-        </div>
-        <div class="mini-metric">
-          <span class="mini-label">Radius</span>
-          <span class="mini-value" data-mini="radius">— km</span>
-        </div>
-      </div>
+      </section>
 
-      <label class="field">
-        <span>Body</span>
-        <select id="planet-select"></select>
-      </label>
+      <section id="dock" class="dock panel" aria-label="Search controls">
+        <div class="rail" aria-hidden="true"><span id="rail-fill"></span></div>
+        <div id="notice" class="notice panel" role="alert" data-tone="info"></div>
 
-      <p id="planet-description" class="planet-description-panel" hidden></p>
-
-      <!-- Search-mode toggle (Nemo / Anti-Nemo) -->
-      <div class="field" id="mode-field">
-        <span>Search mode</span>
-        <div class="mode-toggle" role="tablist" aria-label="Search mode">
-          <button type="button"
-                  class="mode-btn active"
-                  data-mode="nemo"
-                  id="mode-btn-nemo"
-                  role="tab"
-                  aria-selected="true">
-            Nemo
-            <small>ocean → coast</small>
-          </button>
-          <button type="button"
-                  class="mode-btn"
-                  data-mode="anti-nemo"
-                  id="mode-btn-anti"
-                  role="tab"
-                  aria-selected="false"
-                  title="Find the land point farthest from any coastline">
-            Anti-Nemo
-            <small>land → coast</small>
-          </button>
-        </div>
-        <small class="hint" id="mode-hint">
-          Pole of inaccessibility on the ocean.
-        </small>
-      </div>
-
-      <!-- Texture ↔ mask fade slider -->
-      <div class="field" id="view-field">
-        <span>Surface view</span>
-        <div class="slider-row">
-          <span class="slider-label slider-label-left">Visual</span>
-          <input type="range" id="mask-slider"
-                 min="0" max="100" value="0"
-                 aria-label="Visual texture to algorithm mask blend" />
-          <span class="slider-label slider-label-right">Mask</span>
-        </div>
-      </div>
-
-      <div class="field" id="custom-upload-field" hidden>
-        <span>Custom planet builder</span>
-
-        <!-- Explicit "what to upload" callout — the algorithm only works if
-             the input follows this exact format, so make it impossible to
-             miss instead of hiding it in a small hint underneath. -->
-        <div class="upload-spec">
-          <p class="upload-spec-title">What kind of image works?</p>
-          <ol>
-            <li><strong>Equirectangular projection</strong> (2:1 aspect
-              ratio, like a world map flattened into a rectangle). The
-              left edge wraps to the right edge.</li>
-            <li>Provide <strong>at least one</strong> of: a B/W
-              <strong>mask</strong> or a colour <strong>visual texture</strong>.
-              The mask is what the algorithm actually consumes — black
-              pixels = search region (ocean / empty), white = boundary
-              (coast / obstacle).</li>
-            <li>PNG, JPEG or WebP · ≤ 8 MB · ≤ 4096 × 4096 px.</li>
-          </ol>
-          <p class="upload-spec-hint">
-            <strong>Only have a texture?</strong> Leave "Mask PNG" empty
-            and we'll <strong>auto-generate</strong> a mask from your
-            texture (blue-water detection for Earth-style maps, luma
-            threshold otherwise). The auto mask's resolution matches the
-            texture's, so detail quality depends on your image —
-            high-res maps give crisp coastlines, low-res ones give blocky
-            masks. Use the <em>Surface view</em> slider to sanity-check
-            what was generated.
-          </p>
-          <p class="upload-spec-hint">
-            Sphere renders or screenshots <strong>won't work</strong> —
-            the algorithm reads each pixel as a (lat, lon) sample, so it
-            expects a flat cylindrical map.
-          </p>
+        <div id="epochs" class="epochs" role="radiogroup" aria-label="Earth through deep time" inert>
+          <div class="epochs-row"><span class="epoch-marker" aria-hidden="true"></span></div>
         </div>
 
-        <div class="custom-form-grid">
-          <label class="sub-field">
-            <span>Name</span>
-            <input type="text" id="custom-name"
-                   placeholder="My world" maxlength="40" autocomplete="off" />
-          </label>
-          <label class="sub-field">
-            <span>Radius (km)</span>
-            <input type="number" id="custom-radius"
-                   value="6371" min="100" max="100000" step="1" />
-          </label>
-          <label class="sub-field">
-            <span>Rotation (h)</span>
-            <input type="number" id="custom-rotation"
-                   value="24" min="0.1" max="10000" step="0.1" />
-          </label>
-        </div>
-
-        <label class="sub-field-file">
-          <span>Mask PNG (optional if texture provided)</span>
-          <input type="file" id="custom-mask"
-                 accept="image/png,image/jpeg,image/webp" />
-          <small class="hint">
-            White = boundary · Black = search region. Preferred for
-            precise results.
-          </small>
-        </label>
-
-        <label class="sub-field-file">
-          <span>Visual texture (optional if mask provided)</span>
-          <input type="file" id="custom-texture"
-                 accept="image/png,image/jpeg,image/webp" />
-          <small class="hint">
-            Colour map shown on the sphere. If no mask is uploaded, this
-            is also used to <strong>auto-generate</strong> the mask.
-          </small>
-        </label>
-
-        <p id="upload-warning" class="upload-warning" role="alert" hidden></p>
-
-        <button id="custom-load-btn" class="primary-btn primary-btn-secondary"
-                type="button" disabled>
-          <span class="btn-num">↻</span>
-          <span class="btn-label">Build planet</span>
-        </button>
-      </div>
-
-      <div class="field" id="exo-search-field" hidden>
-        <span>Search exoplanet (NASA Archive)</span>
-        <input type="text" id="exo-search-input"
-               placeholder="e.g. TRAPPIST-1, Kepler-186" autocomplete="off" />
-        <ul id="exo-search-results" class="exo-results"></ul>
-        <div class="exo-warning">
-          <span class="exo-warn-tag">/&nbsp; synthetic visualisation</span>
-          <p>
-            <strong>No real surface maps exist for exoplanets.</strong>
-            The texture you see is procedurally generated from the
-            planet's name, temperature and radius — deterministic per name
-            but otherwise invented. The Nemo point is computed on this
-            <strong>fictional terrain</strong>, not real geography.
-          </p>
-          <p>
-            Real values from NASA (radius, equilibrium temperature,
-            discovery year) drive the procedural style, but the surface
-            features themselves are make-believe.
-          </p>
-          <p>
-            If you have an actual B/W mask of an exoplanet (e.g. from a
-            paper or a fan project), pick <strong>"Custom planet (PNG
-            mask)"</strong> from the dropdown and upload it instead.
-          </p>
-        </div>
-      </div>
-
-      <div class="run-row">
-        <button id="calc-btn" class="primary-btn">
-          <span class="btn-num">→</span>
-          <span class="btn-label">Run search</span>
-        </button>
-        <button id="cancel-btn" class="cancel-btn" type="button" hidden
-                aria-label="Stop the running search">
-          Stop
-        </button>
-      </div>
-
-      <div class="progress-wrap">
-        <div class="progress-bar"><div id="progress-fill"></div></div>
-        <p id="progress-text">Ready.</p>
-      </div>
-
-      <div id="result-box" class="result-box" hidden>
-        <h3 id="result-title">Nemo point</h3>
-        <p><span>Latitude</span><strong id="result-lat">—</strong></p>
-        <p><span>Longitude</span><strong id="result-lon">—</strong></p>
-        <p><span>Distance to boundary</span><strong id="result-d">—</strong></p>
-        <div class="result-actions">
-          <button id="result-copy" class="result-action-btn" type="button">
-            Copy coords
-          </button>
-          <a id="result-map" class="result-action-btn" hidden
-             target="_blank" rel="noopener noreferrer">
-            Open map ↗
-          </a>
-        </div>
-        <div id="runnerup-box" hidden>
-          <h4 class="runnerup-title">Runner-up poles</h4>
-          <div id="runnerup-list" class="runnerup-list"></div>
-        </div>
-      </div>
-
-      <p class="footer-hint">
-        Drag the body with the mouse to rotate · Wheel to zoom.
-      </p>
-    </section>
-
-    <!-- Disclaimer (bottom-right, dismissible) -->
-    <aside id="disclaimer" class="hud-disclaimer" role="note">
-      <div class="dz-header">
-        <span class="dz-tag">About this calculation</span>
-        <button id="disclaimer-close" class="dz-close" aria-label="Dismiss">×</button>
-      </div>
-      <p>
-        The <strong>Nemo point</strong> is the pole of inaccessibility — the
-        center of the largest empty circle on a body's surface. For worlds
-        without liquid oceans (Mars, Mercury, Pluto…) we use the natural
-        boundary available — elevation (MOLA topography for Mars), albedo,
-        or lakes — as the equivalent obstacle.
-      </p>
-    </aside>
-
-    <!-- "How it works" modal -->
-    <div id="about-modal" class="modal-backdrop" hidden>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
-        <div class="modal-header">
-          <span class="modal-tag">How it works</span>
-          <button id="about-close" class="modal-close" aria-label="Close">×</button>
-        </div>
-        <div class="modal-body">
-          <h2 id="about-title">The pole of inaccessibility</h2>
-          <p>
-            The <strong>Nemo point</strong> is the spot on a body's surface
-            that lies <em>furthest from any boundary</em>. On Earth, that's
-            the most remote ocean point from any land — at <code>48.88° S,
-            123.39° W</code>, about 2,688 km from the nearest coastline.
-          </p>
-
-          <h3>The math</h3>
-          <p>
-            Given a black-and-white mask of the body (black = search area,
-            white = boundary), we look for the centre of the
-            <strong>largest empty circle</strong> that fits inside the black
-            region without touching any white pixel — distances computed
-            along the sphere as great-circle arcs via dot products of unit
-            vectors.
-          </p>
-          <ol>
-            <li>Convert every pixel into a 3-D unit vector on the sphere
-              (lat/lon → cartesian), and split them into a
-              <em>search-region</em> set and a <em>boundary</em> set.</li>
-            <li>For each candidate in the search region, scan the boundary
-              set and find the minimum angular distance, with an
-              <strong>early-exit threshold</strong>: once the running max
-              dot-product exceeds <code>cos(best_d / R)</code> we know the
-              candidate can't beat the current best.</li>
-            <li>The candidate with the largest minimum-distance is the pole.</li>
-            <li>Refine sub-pixel with a <strong>4-level local grid search</strong>
-              starting at ±2° and dividing by four each iteration.</li>
-          </ol>
-          <p>
-            In Anti-Nemo mode, step 1 swaps which pixels go into which set.
-            Steps 2-4 are unchanged.
-          </p>
-
-          <h3>Two modes 🆕</h3>
-          <p>
-            <strong>Nemo</strong> is the default — the largest empty circle
-            of <em>ocean</em>, the spot most isolated from any coast.
-            <strong>Anti-Nemo</strong> flips the algorithm: the search
-            region is now the <em>land</em> and the boundary is the sea, so
-            the result is the point of land farthest from any coastline —
-            the "continental pole of inaccessibility". Internally it's the
-            same algorithm with the mask classification inverted at the
-            pixel-extraction stage, so it pays no extra cost.
-          </p>
-          <p>
-            Anti-Nemo is only offered for bodies with real liquid (Earth in
-            every epoch, Europa, Titan). On Mars, the Moon, Venus, Mercury
-            and Pluto the "ocean" we use is already a proxy
-            (elevation/albedo), so flipping it wouldn't have a clean
-            geological meaning.
-          </p>
-          <p class="dim">
-            Validation: our Earth Anti-Nemo lands at <code>44.6° N,
-            85.9° E</code> in Xinjiang, China at ~2,613 km from any coast.
-            The published continental pole (Garcia-Castellanos &amp;
-            Lombardo, 2007) is <code>44.3° N, 82.2° E</code> at ~2,510 km
-            — 295 km away from ours, which fits within the 480-pixel mask
-            resolution (~75 km per pixel at the equator).
-          </p>
-
-          <h3>Surface view slider 🆕</h3>
-          <p>
-            The slider under <em>Surface view</em> fades between the visual
-            texture of the body and the <strong>black-and-white mask</strong>
-            the algorithm actually consumes — the geometric ground truth
-            of what counts as ocean (search region) versus land (boundary).
-            Useful for double-checking that the mask captures the features
-            you expect, or just to appreciate how each body's mask was
-            derived. The shader blends in linear space inside the
-            <code>MeshStandardMaterial</code>, so lighting stays consistent
-            across the transition.
-          </p>
-
-          <h3>What you see during the calculation</h3>
-          <ul>
-            <li><span class="dot dot-blue"></span><strong>Blue expanding rings</strong>:
-              candidate points the worker is currently evaluating.</li>
-            <li><span class="dot dot-gold"></span><strong>Gold ring</strong>:
-              the best candidate found so far. The planet rotates so this
-              candidate faces the camera.</li>
-            <li><span class="dot dot-teal"></span><strong>Glowing teal pillar</strong>:
-              the final Nemo point.</li>
-            <li><strong>Dashed teal circle</strong> on the surface:
-              the actual empty circle around the Nemo point — its radius
-              equals the distance to the nearest boundary in km.</li>
-            <li><span class="dot dot-gold"></span><strong>Gold arc</strong>:
-              the great-circle path from the result to its <em>nearest
-              boundary point</em> — the visual proof that the empty circle
-              really touches the coast somewhere.</li>
-            <li><strong>Small silver markers</strong> 🆕: runner-up poles —
-              the 2nd and 3rd most remote spots, found by re-running the
-              search with the winner's circle excluded. On Earth these are
-              the remotest points of the <em>other</em> ocean basins.</li>
-          </ul>
-
-          <h3>The catalogue</h3>
-          <p>
-            Bodies are grouped roughly by whether they have real liquid:
-          </p>
-          <table class="modal-table">
-            <thead><tr><th>Body</th><th>Search region</th><th>Boundary</th></tr></thead>
-            <tbody>
-              <tr><td><strong>Earth</strong></td><td>Ocean (Natural Earth 10m vector)</td><td>Continents + small islands</td></tr>
-              <tr><td><strong>Europa</strong></td><td>Dark lineae (briny cracks above subsurface ocean)</td><td>Ice crust</td></tr>
-              <tr><td><strong>Enceladus</strong> 🆕</td><td>South-polar "tiger stripes" (fissures venting the subsurface ocean)</td><td>Ice shell</td></tr>
-              <tr><td><strong>Titan</strong></td><td>Methane lakes (real coordinates: Kraken, Ligeia, Punga…)</td><td>Solid surface</td></tr>
-              <tr><td>Mars</td><td>Low-elevation plains (NASA MOLA topography)</td><td>Highlands &amp; polar ice caps</td></tr>
-              <tr><td>Moon</td><td>Dark maria (basaltic plains)</td><td>Bright highlands</td></tr>
-              <tr><td>Venus / Mercury</td><td>Low albedo plains (percentile-based)</td><td>Highlands &amp; cratered terrain</td></tr>
-              <tr><td>Pluto*</td><td>Sputnik Planitia &amp; icy basins</td><td>Cratered uplands</td></tr>
-            </tbody>
-          </table>
-
-          <p class="dim">
-            * <strong>Pluto south pole</strong>: New Horizons (2015) only
-            imaged one hemisphere of Pluto well — the south polar void in
-            every NASA cylindrical mosaic is genuinely "no data". We fill
-            it with procedurally-generated texture matching Pluto's median
-            colour palette plus a few darker albedo blobs. The encounter
-            hemisphere (everything you can see when the heart-shaped
-            Tombaugh Regio faces the camera) is 100% real NASA data and is
-            never touched by the patch.
-          </p>
-
-          <h3>Earth through deep time 🆕</h3>
-          <p>
-            Five paleogeographic snapshots reconstructed by the
-            <a href="https://www.scotese.com/" target="_blank" rel="noreferrer">PALEOMAP</a>
-            project (Christopher Scotese). The originals are Mollweide
-            (oval) projections; we reproject them to equirectangular with
-            a Newton-Raphson solver for the auxiliary angle so they wrap
-            cleanly onto the sphere.
-          </p>
-          <table class="modal-table">
-            <thead><tr><th>Epoch</th><th>Ocean %</th><th>What's going on</th></tr></thead>
-            <tbody>
-              <tr><td>Pleistocene 21 ka</td><td>~65%</td><td>Last Glacial Maximum — massive ice sheets, Beringia and Sundaland exposed</td></tr>
-              <tr><td>Cretaceous 120 Ma</td><td>~56%</td><td>Aptian Age, dinosaurs, Western Interior Seaway floods central N. America</td></tr>
-              <tr><td>Pangea 250 Ma</td><td>~68%</td><td>The supercontinent Pangea surrounded by the global ocean Panthalassa</td></tr>
-              <tr><td>Devonian 370 Ma</td><td>~76%</td><td>First forests, first tetrapods. Most of Earth was water</td></tr>
-              <tr><td>Cambrian 510 Ma</td><td>~77%</td><td>Cambrian explosion. Small continents straddling the south pole</td></tr>
-            </tbody>
-          </table>
-          <p class="dim">
-            Expect <strong>massively larger Nemo radii</strong> for the
-            ancient epochs — when Pangea existed, Panthalassa covered most
-            of the planet, so the Nemo Point sits ~6,400 km from any
-            shore (almost half of Earth's circumference).
-          </p>
-
-          <h3>Custom planet builder</h3>
-          <p>
-            <strong>Custom planet (PNG mask)</strong> opens an inline
-            builder where you set <strong>name</strong>, <strong>radius
-            (km)</strong>, <strong>rotation period (h)</strong>, upload a
-            B/W mask (required) and optionally a separate visual texture.
-            Inputs are clamped to physical bounds (100 km ≤ R ≤ 100 000 km,
-            0.1 h ≤ rotation ≤ 10 000 h).
-          </p>
-          <p>
-            Useful if you have a real surface scan, a fantasy-world map,
-            or just want to test "what if Earth had radius 1 000 km?".
-          </p>
-
-          <h3>Exoplanet search</h3>
-          <p>
-            <strong>Search exoplanet (NASA)</strong> queries the
-            <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noreferrer">NASA
-            Exoplanet Archive</a> via TAP. Real values come from NASA
-            (radius, equilibrium temperature, discovery year) — but since
-            no real surface maps exist for exoplanets, the texture and
-            mask are synthesised procedurally from the planet's name,
-            temperature and radius. The Nemo point is computed on that
-            fictional terrain.
-          </p>
-
-          <h3>Limitations</h3>
-          <ul>
-            <li>Masks are downsampled to 480 px with max-pooling, so
-              features smaller than ~75 km at the equator may be lost
-              (but max-pooling preserves any obstacle that has at least
-              one pixel of evidence).</li>
-            <li>Paleogeographic reconstructions are simplified — small
-              islands and atolls don't appear, so the Nemo radius on
-              ancient Earths tends to be larger than it would be with
-              perfect surface data.</li>
-            <li>For bodies without oceans, the boundary is a proxy —
-              there isn't a single canonical definition of a "Nemo point"
-              on Mars or the Moon. Other conventions (purely topographic,
-              purely visual) would give different answers.</li>
-            <li>Pluto's south polar region (~19% of the cylindrical map)
-              is procedurally extended from Pluto's tonal palette because
-              New Horizons couldn't image it. The Nemo / Anti-Nemo points
-              there are <em>not</em> claims about real Pluto geology.</li>
-            <li>Procedural exoplanet textures are deterministic per name
-              but otherwise made up.</li>
-          </ul>
-
-          <h3>Sharing &amp; offline 🆕</h3>
-          <p>
-            The URL always reflects what you're looking at
-            (<code>?body=mars&amp;mode=anti-nemo&amp;run=1</code>) — copy it
-            and the recipient sees the same body, same mode, and the search
-            re-runs automatically. Exoplanets are shareable too; custom
-            uploads aren't (the files never leave your machine).
-          </p>
-          <p>
-            The app also installs a small service worker, so after your
-            first visit everything — including every planet you've viewed —
-            <strong>works fully offline</strong>. Only the live exoplanet
-            search needs a connection.
-          </p>
-          <p>
-            On modern Earth, the result box offers <strong>Copy
-            coords</strong> and <strong>Open map ↗</strong> (OpenStreetMap)
-            buttons. The map link is hidden for other bodies and past epochs
-            — their coordinates don't correspond to today's geography.
-          </p>
-
-          <h3>Privacy 🆕</h3>
-          <p>
-            <strong>Nothing you upload is saved or sent anywhere.</strong>
-            Custom masks and visual textures are decoded, downsampled and
-            passed to the Web Worker entirely inside your browser. The
-            data never leaves the device. There is <strong>no account, no
-            cookies, no analytics, no tracking</strong>. When you refresh
-            the page, every upload is gone.
-          </p>
-          <p>
-            The <em>only</em> network call this app ever makes is the
-            optional <strong>exoplanet search</strong>, which queries
-            NASA's public Exoplanet Archive via a thin proxy edge function
-            (the proxy adds zero logging — it exists only because NASA's
-            TAP service blocks browser CORS). Even the fonts are
-            self-hosted, so no third party — Google included — sees your
-            visit.
-          </p>
-
-          <h3>Made by</h3>
-          <p class="modal-credits-line">
-            <strong>Miquel Gonzalez Armenteras</strong> · open-source under
-            the MIT licence · PRs welcome.
-          </p>
-          <div class="credits-links">
-            <a href="https://github.com/Miquel44/PuntoNemo"
-               target="_blank" rel="noopener"
-               aria-label="Source code on GitHub" title="Source code">
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.44 9.81 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.04-.02-2.05-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.19 0 0 1.01-.32 3.31 1.23a11.5 11.5 0 0 1 6.02 0c2.3-1.55 3.31-1.23 3.31-1.23.66 1.66.24 2.88.12 3.19.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.89-.01 3.29 0 .32.22.7.83.58C20.56 21.81 24 17.31 24 12c0-6.63-5.37-12-12-12z"/>
-              </svg>
-              <span>Source code</span>
-            </a>
-            <a href="https://github.com/Miquel44"
-               target="_blank" rel="noopener"
-               aria-label="GitHub profile" title="GitHub profile">
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path d="M12 12a5 5 0 1 0-5-5 5.006 5.006 0 0 0 5 5zm0 2c-3.32 0-10 1.67-10 5v3h20v-3c0-3.33-6.68-5-10-5z"/>
-              </svg>
-              <span>@Miquel44</span>
-            </a>
-            <a href="https://www.linkedin.com/in/miquel-gonzalez/"
-               target="_blank" rel="noopener"
-               aria-label="LinkedIn profile" title="LinkedIn">
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.55C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/>
-              </svg>
-              <span>LinkedIn</span>
-            </a>
+        <div class="dock-row">
+          <div class="dock-world">
+            <select id="planet-select" aria-label="World"></select>
+            <button id="drawer-open" class="icon-btn" type="button" aria-expanded="false" aria-controls="drawer"
+                    aria-label="Add a world: custom map or NASA exoplanet" title="Custom map or NASA exoplanet">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+            </button>
           </div>
 
-          <p class="modal-footer">
-            Press <kbd>Esc</kbd> or click outside to close.
+          <div class="dock-run">
+            <button id="calc-btn" class="cta" type="button" title="Locate the pole (Space)">Locate</button>
+            <button id="cancel-btn" class="cta cta-stop" type="button" title="Stop the search (Space)" hidden>Stop</button>
+            <button id="dock-toggle" class="icon-btn dock-toggle" type="button"
+                    aria-expanded="true" aria-controls="dock-options" aria-label="Search options">
+              <svg class="chevron" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
+            </button>
+          </div>
+
+          <div id="dock-options" class="dock-options">
+            <div class="dock-options-inner">
+              <div class="seg seg-mode" role="group" aria-label="Search mode" data-index="0">
+                <span class="seg-thumb" aria-hidden="true"></span>
+                <button id="mode-btn-nemo" type="button" aria-pressed="true"
+                        title="Ocean point farthest from any coast (M)">Nemo</button>
+                <button id="mode-btn-anti" type="button" aria-pressed="false">Anti-Nemo</button>
+              </div>
+
+              <div class="seg seg-speed" role="group" aria-label="Search speed" data-index="0">
+                <span class="seg-thumb" aria-hidden="true"></span>
+                <button id="speed-btn-scan" type="button" aria-pressed="true"
+                        title="Watch the search happen (I)">Scan</button>
+                <button id="speed-btn-instant" type="button" aria-pressed="false"
+                        title="Skip the animation (I)">Instant
+                  <svg viewBox="0 0 8 12" aria-hidden="true"><path d="M5 0L0 7h3.2L2.6 12 8 4.8H4.6z"/></svg>
+                </button>
+              </div>
+
+              <div class="blend" title="Blend the surface with the map the search reads (V)">
+                <button id="blend-map" type="button" tabindex="-1" aria-hidden="true">Map</button>
+                <input type="range" id="mask-slider" min="0" max="100" value="0"
+                       aria-label="Blend from visual map to search mask" />
+                <button id="blend-mask" type="button" tabindex="-1" aria-hidden="true">Mask</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ── Drawer: bring your own world ────────────────────── -->
+    <aside id="drawer" class="drawer panel" role="dialog" aria-label="Add a world" inert>
+      <div class="drawer-head">
+        <div class="drawer-tabs" role="tablist" aria-label="World source">
+          <button id="tab-custom" role="tab" type="button" aria-controls="pane-custom" aria-selected="true">Custom map</button>
+          <button id="tab-exo" role="tab" type="button" aria-controls="pane-exo" aria-selected="false" tabindex="-1">NASA exoplanets</button>
+        </div>
+        <button id="drawer-close" class="icon-btn" type="button" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+
+      <div id="pane-custom" class="pane" role="tabpanel" aria-labelledby="tab-custom">
+        <p class="pane-lead">
+          Use a flat 2:1 equirectangular map, not a picture of a globe. PNG, JPEG
+          or WebP, up to 8 MB and 4096&nbsp;×&nbsp;4096&nbsp;px. It never leaves your browser.
+        </p>
+        <div class="field">
+          <span id="custom-mask-label">Mask</span>
+          <div class="file">
+            <b>Choose image</b><span>or drop it here</span>
+            <input type="file" id="custom-mask" accept="image/png,image/jpeg,image/webp"
+                   aria-labelledby="custom-mask-label" />
+          </div>
+          <small>Black is searched, white is the boundary.</small>
+        </div>
+        <div class="field">
+          <span id="custom-texture-label">Surface texture</span>
+          <div class="file">
+            <b>Choose image</b><span>or drop it here</span>
+            <input type="file" id="custom-texture" accept="image/png,image/jpeg,image/webp"
+                   aria-labelledby="custom-texture-label" />
+          </div>
+          <small>Without a mask, one is derived from this image.</small>
+        </div>
+        <div class="field-row">
+          <label class="field field-wide">
+            <span>Name</span>
+            <input type="text" id="custom-name" placeholder="My world" maxlength="40" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Radius, km</span>
+            <input type="number" id="custom-radius" value="6371" min="100" max="100000" step="1" />
+          </label>
+          <label class="field">
+            <span>Day, hours</span>
+            <input type="number" id="custom-rotation" value="24" min="0.1" max="10000" step="0.1" />
+          </label>
+        </div>
+        <p id="upload-warning" class="warning" role="alert" hidden></p>
+        <button id="custom-load-btn" class="cta cta-wide" type="button" disabled>Build world</button>
+      </div>
+
+      <div id="pane-exo" class="pane" role="tabpanel" aria-labelledby="tab-exo" hidden>
+        <label class="field">
+          <span>Search the NASA Exoplanet Archive</span>
+          <input type="text" id="exo-search-input" placeholder="TRAPPIST-1, Kepler-186…"
+                 autocomplete="off" spellcheck="false" />
+        </label>
+        <ul id="exo-search-results" class="exo-results"></ul>
+        <p class="pane-note">
+          Radius and temperature are real. No exoplanet has been mapped, so the
+          terrain is invented from those values and the pole is fictional.
+        </p>
+      </div>
+    </aside>
+
+    <!-- ── How it works ────────────────────────────────────── -->
+    <div id="about-modal" class="modal" inert>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <button id="about-close" class="icon-btn modal-close" type="button" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+
+        <div class="modal-body">
+          <h2 id="about-title">The loneliest place on a planet</h2>
+          <p class="modal-lead">
+            Point Nemo is the spot in the ocean farthest from any land. On Earth it
+            sits in the South Pacific at <span class="mono">48.88° S, 123.39° W</span>,
+            about 2,688 km from the nearest shore. This site finds the same point on
+            17 worlds, live in your browser.
           </p>
+
+          <h3>How the search works</h3>
+          <p>
+            Every world has a black and white map: black is open water, white is
+            land. The answer is the centre of the largest circle that fits in the
+            black without touching white, measured along the curve of the sphere.
+          </p>
+          <ol>
+            <li>Trace the coastline and turn every pixel into a direction on the sphere.</li>
+            <li>For each open-water point, find its nearest coast. Give up early on points that can’t beat the current best.</li>
+            <li>Refine the winner on a finer grid, well below one pixel.</li>
+            <li>Block out that circle and repeat, for the second and third most remote points.</li>
+          </ol>
+          <p>
+            <strong>Anti-Nemo</strong> swaps land and water to find the point on land
+            farthest from the sea. It needs real liquid, so it is off on dry worlds.
+          </p>
+
+          <h3>Reading the globe</h3>
+          <dl class="legend">
+            <div><dt><i class="key key-scan"></i>Expanding rings</dt><dd>Points being tested right now.</dd></div>
+            <div><dt><i class="key key-best"></i>Gold reticle</dt><dd>Best point so far. The planet turns to keep it in view.</dd></div>
+            <div><dt><i class="key key-pole"></i>Beacon and circle</dt><dd>The result, and the empty circle around it.</dd></div>
+            <div><dt><i class="key key-arc"></i>Gold arcs</dt><dd>Lines to the shores that stop the circle growing. The dial in the result card shows their bearings.</dd></div>
+            <div><dt><i class="key key-next"></i>Silver dots</dt><dd>The second and third most remote points.</dd></div>
+          </dl>
+
+          <h3>The 17 worlds</h3>
+          <table>
+            <thead><tr><th>World</th><th>Searched</th><th>Boundary</th></tr></thead>
+            <tbody>
+              <tr class="group"><th colspan="3">Ocean and subsurface worlds</th></tr>
+              <tr><td>Earth</td><td>Ocean</td><td>Coastlines and islands</td></tr>
+              <tr><td>Europa</td><td>Dark lineae, cracks above a hidden ocean</td><td>Ice crust</td></tr>
+              <tr><td>Enceladus</td><td>South polar tiger stripes</td><td>Ice shell</td></tr>
+              <tr><td>Titan</td><td>Methane lakes</td><td>Solid ground</td></tr>
+              <tr><td>Ganymede</td><td>Bright grooved ice</td><td>Dark cratered regions</td></tr>
+              <tr class="group"><th colspan="3">Earth through deep time</th></tr>
+              <tr><td>Pleistocene, 21 ka</td><td colspan="2">Peak of the last ice age, sea level about 120 m lower</td></tr>
+              <tr><td>Cretaceous, 120 Ma</td><td colspan="2">High seas, no ice caps, the Atlantic just opening</td></tr>
+              <tr><td>Pangea, 250 Ma</td><td colspan="2">One continent, one ocean</td></tr>
+              <tr><td>Devonian, 370 Ma</td><td colspan="2">First forests, first four-limbed animals</td></tr>
+              <tr><td>Cambrian, 510 Ma</td><td colspan="2">Scattered small continents, life still in the sea</td></tr>
+              <tr class="group"><th colspan="3">Proxy terrain worlds</th></tr>
+              <tr><td>Mars</td><td>Low plains</td><td>Highlands and ice caps</td></tr>
+              <tr><td>Moon</td><td>Dark maria</td><td>Bright highlands</td></tr>
+              <tr><td>Venus</td><td>Lowlands</td><td>Tesserae and volcanic plateaus</td></tr>
+              <tr><td>Mercury</td><td>Smooth plains</td><td>Cratered highlands</td></tr>
+              <tr><td>Pluto</td><td>Sputnik Planitia and icy basins</td><td>Cratered uplands</td></tr>
+              <tr><td>Io</td><td>Sulphur plains</td><td>Calderas and mountains</td></tr>
+              <tr><td>Triton</td><td>Smooth icy plains</td><td>South polar cap and ridges</td></tr>
+            </tbody>
+          </table>
+
+          <h3>How far to trust it</h3>
+          <ul>
+            <li>On Earth, both answers land within 60 km of the published ones.</li>
+            <li>Maps are searched at 720 px, about 55 km per pixel at Earth’s equator. Small islands are kept, but their edges are blocky.</li>
+            <li>Dry worlds have no coast. We use elevation or brightness instead, and another choice would move the point.</li>
+            <li>Enceladus, Ganymede, Io and Triton use synthetic maps based on known features.</li>
+            <li>New Horizons saw one side of Pluto well. Its south polar region is filled in.</li>
+            <li>Ancient Earths come from the <a href="https://www.scotese.com/" target="_blank" rel="noopener noreferrer">PALEOMAP Project</a> by Christopher Scotese. Small islands of the time are missing, so distances run long.</li>
+          </ul>
+
+          <h3>Sharing and privacy</h3>
+          <p>
+            The address bar holds a link to the world, mode and search you are looking
+            at, except for custom maps. After a first visit the worlds you have opened also work
+            offline. There are no accounts, cookies or analytics, and uploads stay on
+            your device. Only the exoplanet search calls out, to the
+            <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noopener noreferrer">NASA Exoplanet Archive</a>.
+          </p>
+
+          <h3>Keyboard</h3>
+          <dl class="keys">
+            <div><dt><kbd>Space</kbd></dt><dd>Locate or stop</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Nemo or Anti-Nemo</dd></div>
+            <div><dt><kbd>I</kbd></dt><dd>Scan or instant</dd></div>
+            <div><dt><kbd>V</kbd></dt><dd>Map or mask</dd></div>
+            <div><dt><kbd>G</kbd></dt><dd>Grid</dd></div>
+            <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Go to a ranked pole</dd></div>
+            <div><dt><kbd>F</kbd></dt><dd>Release a fish</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Close a panel</dd></div>
+          </dl>
+
+          <footer class="modal-credits">
+            <p>Made by Miquel Gonzalez Armenteras. Open source under the MIT licence.</p>
+            <div class="credits-links">
+              <a href="https://github.com/Miquel44/PuntoNemo" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.44 9.81 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.04-.02-2.05-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.19 0 0 1.01-.32 3.31 1.23a11.5 11.5 0 0 1 6.02 0c2.3-1.55 3.31-1.23 3.31-1.23.66 1.66.24 2.88.12 3.19.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.89-.01 3.29 0 .32.22.7.83.58C20.56 21.81 24 17.31 24 12c0-6.63-5.37-12-12-12z"/></svg>
+                Miquel44/PuntoNemo
+              </a>
+              <a href="https://github.com/Miquel44" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0-5-5 5.006 5.006 0 0 0 5 5zm0 2c-3.32 0-10 1.67-10 5v3h20v-3c0-3.33-6.68-5-10-5z"/></svg>
+                @Miquel44
+              </a>
+              <a href="https://www.linkedin.com/in/miquel-gonzalez/" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.55C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/></svg>
+                LinkedIn
+              </a>
+            </div>
+          </footer>
         </div>
       </div>
     </div>
