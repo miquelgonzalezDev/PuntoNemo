@@ -7,21 +7,21 @@
 
     <!-- Search & social metadata -->
     <meta name="description"
-          content="Interactive 3D calculator of the Nemo point, the spot farthest from any coast, on 17 worlds: Earth in 6 geological epochs, Mars, the Moon, Europa, Titan, Ganymede, Io, Triton and more, plus any NASA exoplanet or your own map. Runs entirely in your browser." />
+          content="Interactive 3D calculator of the Nemo point, the spot farthest from any coast, on 23 worlds: Earth in 6 geological epochs, every Solar System planet, icy and volcanic moons, plus any NASA exoplanet or your own map. Runs entirely in your browser." />
     <link rel="canonical" href="https://findingnemo.vercel.app/" />
     <meta name="theme-color" content="#04060b" />
     <meta property="og:type"        content="website" />
     <meta property="og:url"         content="https://findingnemo.vercel.app/" />
     <meta property="og:site_name"   content="Finding Nemo" />
     <meta property="og:title"       content="Finding Nemo — Planetary Pole of Inaccessibility" />
-    <meta property="og:description" content="Watch the most remote point of 17 worlds being computed live on a 3D globe. Earth through deep time, icy moons, NASA exoplanets, or upload your own planet." />
+    <meta property="og:description" content="Watch the most remote point of 23 worlds being computed live on a 3D globe. Earth through deep time, every planet, icy moons, NASA exoplanets, or upload your own world." />
     <meta property="og:image"       content="https://findingnemo.vercel.app/og.png" />
     <meta property="og:image:width"  content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt"   content="A 3D planet with the Nemo point marked by a glowing beacon and its empty circle" />
     <meta name="twitter:card"        content="summary_large_image" />
     <meta name="twitter:title"       content="Finding Nemo — Planetary Pole of Inaccessibility" />
-    <meta name="twitter:description" content="Watch the most remote point of 17 worlds being computed live on a 3D globe, entirely in your browser." />
+    <meta name="twitter:description" content="Watch the most remote point of 23 worlds being computed live on a 3D globe, entirely in your browser." />
     <meta name="twitter:image"       content="https://findingnemo.vercel.app/og.png" />
 
     <!-- Fonts are self-hosted (bundled by Vite) — no third-party requests. -->
@@ -626,7 +626,7 @@
             Point Nemo is the spot in the ocean farthest from any land. On Earth it
             sits in the South Pacific at <span class="mono">48.88° S, 123.39° W</span>,
             about 2,688 km from the nearest shore. This site finds the same point on
-            17 worlds, live in your browser.
+            23 worlds, live in your browser.
           </p>
 
           <h3>How the search works</h3>
@@ -655,30 +655,37 @@
             <div><dt><i class="key key-next"></i>Silver dots</dt><dd>The second and third most remote points.</dd></div>
           </dl>
 
-          <h3>The 17 worlds</h3>
+          <h3>The 23 worlds</h3>
           <table>
             <thead><tr><th>World</th><th>Searched</th><th>Boundary</th></tr></thead>
             <tbody>
               <tr class="group"><th colspan="3">Ocean and subsurface worlds</th></tr>
               <tr><td>Earth</td><td>Ocean</td><td>Coastlines and islands</td></tr>
               <tr><td>Europa</td><td>Dark lineae, cracks above a hidden ocean</td><td>Ice crust</td></tr>
-              <tr><td>Enceladus</td><td>South polar tiger stripes</td><td>Ice shell</td></tr>
-              <tr><td>Titan</td><td>Methane lakes</td><td>Solid ground</td></tr>
-              <tr><td>Ganymede</td><td>Bright grooved ice</td><td>Dark cratered regions</td></tr>
+              <tr><td>Enceladus</td><td>South polar tiger stripes (Cassini mosaic)</td><td>Ice shell</td></tr>
+              <tr><td>Titan</td><td>Methane lakes (Kraken, Ligeia, Punga)</td><td>Solid ground</td></tr>
+              <tr><td>Ganymede</td><td>Bright grooved ice (Voyager + Galileo)</td><td>Dark cratered regions</td></tr>
               <tr class="group"><th colspan="3">Earth through deep time</th></tr>
               <tr><td>Pleistocene, 21 ka</td><td colspan="2">Peak of the last ice age, sea level about 120 m lower</td></tr>
               <tr><td>Cretaceous, 120 Ma</td><td colspan="2">High seas, no ice caps, the Atlantic just opening</td></tr>
               <tr><td>Pangea, 250 Ma</td><td colspan="2">One continent, one ocean</td></tr>
               <tr><td>Devonian, 370 Ma</td><td colspan="2">First forests, first four-limbed animals</td></tr>
               <tr><td>Cambrian, 510 Ma</td><td colspan="2">Scattered small continents, life still in the sea</td></tr>
-              <tr class="group"><th colspan="3">Proxy terrain worlds</th></tr>
-              <tr><td>Mars</td><td>Low plains</td><td>Highlands and ice caps</td></tr>
-              <tr><td>Moon</td><td>Dark maria</td><td>Bright highlands</td></tr>
-              <tr><td>Venus</td><td>Lowlands</td><td>Tesserae and volcanic plateaus</td></tr>
-              <tr><td>Mercury</td><td>Smooth plains</td><td>Cratered highlands</td></tr>
-              <tr><td>Pluto</td><td>Sputnik Planitia and icy basins</td><td>Cratered uplands</td></tr>
-              <tr><td>Io</td><td>Sulphur plains</td><td>Calderas and mountains</td></tr>
-              <tr><td>Triton</td><td>Smooth icy plains</td><td>South polar cap and ridges</td></tr>
+              <tr class="group"><th colspan="3">Rocky and icy worlds (proxy)</th></tr>
+              <tr><td>Mars</td><td>Low basins (aligned NASA MOLA)</td><td>Highlands and volcanoes</td></tr>
+              <tr><td>Moon</td><td>Dark basaltic maria</td><td>Bright highlands</td></tr>
+              <tr><td>Venus</td><td>Volcanic lowlands (Magellan)</td><td>Tesserae and highland plateaus</td></tr>
+              <tr><td>Mercury</td><td>Smooth impact plains (MESSENGER)</td><td>Cratered highlands</td></tr>
+              <tr><td>Ceres</td><td>Dark crater plains (NASA Dawn)</td><td>Bright highlands and Occator faculae</td></tr>
+              <tr><td>Pluto</td><td>Sputnik Planitia and nitrogen-ice plains</td><td>Cthulhu Macula and uplands</td></tr>
+              <tr><td>Io</td><td>Sulphur plains (Galileo SSI)</td><td>Volcanic paterae and pyroclastic rings</td></tr>
+              <tr><td>Callisto</td><td>Dark ancient plains (Voyager + Galileo)</td><td>Bright icy craters and multi-ring basins</td></tr>
+              <tr><td>Triton</td><td>Smooth cryovolcanic plains (Voyager 2)</td><td>South polar cap and cantaloupe ridges</td></tr>
+              <tr class="group"><th colspan="3">Gas and ice giants (cloud bands)</th></tr>
+              <tr><td>Jupiter</td><td>Dark cyclonic belts</td><td>Bright zones and storms</td></tr>
+              <tr><td>Saturn</td><td>Dark atmospheric belts (3D rings)</td><td>Bright ammonia zones</td></tr>
+              <tr><td>Uranus</td><td>Deep methane bands (3D rings)</td><td>Bright polar haze</td></tr>
+              <tr><td>Neptune</td><td>Deep azure belts</td><td>Bright methane cloud bands</td></tr>
             </tbody>
           </table>
 
@@ -686,9 +693,9 @@
           <ul>
             <li>On Earth, both answers land within 60 km of the published ones.</li>
             <li>Maps are searched at 720 px, about 55 km per pixel at Earth’s equator. Small islands are kept, but their edges are blocky.</li>
-            <li>Dry worlds have no coast. We use elevation or brightness instead, and another choice would move the point.</li>
-            <li>Enceladus, Ganymede, Io and Triton use synthetic maps based on known features.</li>
-            <li>New Horizons saw one side of Pluto well. Its south polar region is filled in.</li>
+            <li>Dry worlds and gas giants have no coast. We use elevation, brightness or cloud bands instead, and another choice would move the point.</li>
+            <li>Enceladus, Ganymede, Io, Callisto, Ceres and Triton now use real NASA/USGS spacecraft mosaics; Titan’s surface texture is synthetic around real Cassini lake coordinates.</li>
+            <li>New Horizons saw one side of Pluto and Voyager 2 saw Triton’s southern hemisphere. Both un-imaged regions are procedurally filled and locked as boundary so no pole lands in missing data.</li>
             <li>Ancient Earths come from the <a href="https://www.scotese.com/" target="_blank" rel="noopener noreferrer">PALEOMAP Project</a> by Christopher Scotese. Small islands of the time are missing, so distances run long.</li>
           </ul>
 
@@ -716,13 +723,13 @@
           <footer class="modal-credits">
             <p>Made by Miquel Gonzalez Armenteras. Open source under the MIT licence.</p>
             <div class="credits-links">
-              <a href="https://github.com/Miquel44/PuntoNemo" target="_blank" rel="noopener noreferrer">
+              <a href="https://github.com/miquelgonzalezDev/PuntoNemo" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.44 9.81 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.04-.02-2.05-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.19 0 0 1.01-.32 3.31 1.23a11.5 11.5 0 0 1 6.02 0c2.3-1.55 3.31-1.23 3.31-1.23.66 1.66.24 2.88.12 3.19.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.89-.01 3.29 0 .32.22.7.83.58C20.56 21.81 24 17.31 24 12c0-6.63-5.37-12-12-12z"/></svg>
-                Miquel44/PuntoNemo
+                miquelgonzalezDev/PuntoNemo
               </a>
-              <a href="https://github.com/Miquel44" target="_blank" rel="noopener noreferrer">
+              <a href="https://github.com/miquelgonzalezDev" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0-5-5 5.006 5.006 0 0 0 5 5zm0 2c-3.32 0-10 1.67-10 5v3h20v-3c0-3.33-6.68-5-10-5z"/></svg>
-                @Miquel44
+                @miquelgonzalezDev
               </a>
               <a href="https://www.linkedin.com/in/miquel-gonzalez/" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.55C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/></svg>

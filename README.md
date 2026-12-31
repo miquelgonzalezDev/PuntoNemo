@@ -1,10 +1,12 @@
 # Finding Nemo — Planetary Pole of Inaccessibility (v2.0)
 
 Interactive 3D web app that calculates and visualises the **Nemo Point** —
-the spot on a planet's surface farthest from any boundary — for **17
-worlds**: Earth (in 6 geological epochs!), Mars, the Moon, Venus,
-Mercury, Pluto, Europa, Enceladus, Titan, Ganymede, Io, Triton, plus any
-custom map you upload or any exoplanet from NASA's archive.
+the spot on a planet's surface farthest from any boundary — for **23
+worlds**: every Solar System planet (Earth in 6 geological epochs,
+Mercury, Venus, Mars, Jupiter, Saturn with 3D rings, Uranus with rings,
+Neptune), dwarf planets (Pluto, Ceres), and iconic moons (Moon, Europa,
+Enceladus, Titan, Ganymede, Io, Callisto, Triton), plus any custom map
+you upload or any exoplanet from NASA's archive.
 
 **Live:** <https://findingnemo.vercel.app>
 **Repo:** <https://github.com/miquelgonzalezDev/PuntoNemo>
@@ -20,32 +22,38 @@ CORS).
 ## What's new in v2.0
 
 - **14× faster coastline-only solver + 720 px accuracy:** 8-connected perimeter extraction (`src/nemo-core.js`) strips interior land pixels with 0.000 km error, enabling higher-resolution 720 px masks, mode-aware max/min pooling (fixing Anti-Nemo boundary erosion on Earth and Europa), 3D tangent-plane polar refinement, an **Instant ⚡** mode, and automated Node unit tests (`npm test`).
-- **3 new Solar System moons (17 worlds total):** **Ganymede** (tier-1 global subsurface ocean), **Io** (volcanic paterae), and **Triton** (cryovolcanic plains & cantaloupe terrain), while optimizing the entire texture bundle by **-79%** (68 MB → 14 MB).
+- **Complete 23-world Solar System catalogue + real NASA mosaics:** Added **Jupiter, Saturn (3D Cassini rings), Uranus (3D rings), Neptune, Callisto, Ceres, Ganymede, Io, and Triton**, upgraded **Enceladus, Ganymede, Io, and Triton** to real NASA/USGS Cassini/Galileo/Voyager mosaics, fixed Mars's 180° MOLA alignment, Pluto's south-polar void & Sputnik Planitia mask, PALEOMAP epoch borders, and Mercury/Moon/Venus contiguous masks — all while keeping total textures compact (~17 MB vs 68 MB previously).
 - **Cinematic 3D upgrades:** Per-planet Fresnel atmosphere halos, 3D planetary rings and quintic domain-warped fBM procedural exoplanets, toggleable lat/lon graticule, orbital laser triangulation scan with 3 converging emitters, Deep Time pole-to-pole continent sweep across Earth's 6 epochs, and smooth orbital fly-by transitions.
 - **Redesigned observatory UI:** Unobstructed full-bleed space canvas, unified Deep Time + control dock, frameless telemetry readout with live sonar shore-bearing dial, clickable `#1/#2/#3` pole inspection, PNG snapshot export, keyboard shortcuts (`Space`, `M`, `G`, `V`, `I`, `1/2/3`), and handcrafted biological fish Easter-egg illustrations.
-- **Security & maintenance:** Fixed the Vercel edge-function query regex (restoring hyphenated searches like `TRAPPIST-1`), strict ADQL allowlist, hardened FastAPI + non-root Docker, upgraded Vite to `6.4.6` (0 `npm audit` vulnerabilities), and Service Worker v2.
+- **Security & maintenance:** Fixed the Vercel edge-function query regex (restoring hyphenated searches like `TRAPPIST-1`), strict ADQL allowlist, hardened FastAPI + non-root Docker, upgraded Vite to `6.4.6` (0 `npm audit` vulnerabilities), and Service Worker v3.
 
-## The catalogue
+## The catalogue (23 worlds)
 
 | # | Body | Real liquid? | What the algorithm searches |
 |---|---|:-:|---|
 | 1 | 🌍 Earth | 💧 | Oceans (vector data, Natural Earth 10m) |
-| 2 | 🛰️ Europa (Jupiter moon) | 💧 | Dark lineae over subsurface ocean |
-| 3 | 🛰️ Enceladus (Saturn moon) | 💧 | South-polar tiger stripes venting the subsurface ocean² |
+| 2 | 🛰️ Europa (Jupiter moon) | 💧 | Dark lineae over subsurface ocean (Voyager + Galileo) |
+| 3 | 🛰️ Enceladus (Saturn moon) | 💧 | South-polar tiger stripes (real Cassini PIA18435 mosaic) |
 | 4 | 🛰️ Titan (Saturn moon) | 💧 | Real methane lakes (Kraken, Ligeia, Punga…) |
-| 5 | 🛰️ Ganymede (Jupiter moon) | 💧 | Bright grooved icy sulci over subsurface ocean |
+| 5 | 🛰️ Ganymede (Jupiter moon) | 💧 | Bright grooved icy sulci (real Voyager + Galileo mosaic) |
 | 6 | 🌍 Earth — Pleistocene (21 ka) | 💧 | Last Glacial Maximum |
 | 7 | 🌍 Earth — Cretaceous (120 Ma) | 💧 | Dinosaur-era seas |
 | 8 | 🌍 Earth — Pangea (250 Ma) | 💧 | Panthalassa global ocean |
 | 9 | 🌍 Earth — Devonian (370 Ma) | 💧 | Early forest era |
 | 10 | 🌍 Earth — Cambrian (510 Ma) | 💧 | Cambrian explosion era |
-| 11 | 🔴 Mars | proxy | Low elevation plains (NASA MOLA) |
-| 12 | 🌑 Moon | proxy | Lunar maria (basaltic plains) |
-| 13 | 🟠 Venus | proxy | Low albedo lowlands |
-| 14 | ⚫ Mercury | proxy | Smooth impact basins |
-| 15 | ❄️ Pluto | proxy | Sputnik Planitia & icy basins¹ |
-| 16 | 🌋 Io (Jupiter moon) | proxy | Sulfur plains away from volcanic paterae |
-| 17 | 🧊 Triton (Neptune moon) | proxy | Smooth cryovolcanic plains |
+| 11 | 🔴 Mars | proxy | Low-elevation plains (aligned NASA MOLA) |
+| 12 | 🌑 Moon | proxy | Lunar maria (dark basaltic plains) |
+| 13 | 🟠 Venus | proxy | Volcanic lowlands (Magellan radar) |
+| 14 | ⚫ Mercury | proxy | Smooth impact plains (MESSENGER) |
+| 15 | 🪨 Ceres | proxy | Dark smooth crater plains (NASA Dawn HAMO) |
+| 16 | ❄️ Pluto | proxy | Sputnik Planitia ("heart") & nitrogen-ice plains¹ |
+| 17 | 🌋 Io (Jupiter moon) | proxy | Sulfur plains away from volcanic paterae (Galileo SSI) |
+| 18 | 🌑 Callisto (Jupiter moon) | proxy | Dark ancient plains (Voyager + Galileo) |
+| 19 | 🧊 Triton (Neptune moon) | proxy | Smooth cryovolcanic plains (Voyager 2) |
+| 20 | 🟠 Jupiter | cloud | Darker cyclonic belts vs bright zones/storms |
+| 21 | 🪐 Saturn | cloud | Darker atmospheric belts (with 3D Cassini rings) |
+| 22 | 🔵 Uranus | cloud | Deeper methane bands (with 3D tilted rings) |
+| 23 | 💙 Neptune | cloud | Deep azure belts vs bright methane cloud bands |
 
 The catalogue is split in two tiers. Bodies with real liquid (rows 1-9)
 produce **geologically meaningful** Nemo points — the algorithm finds

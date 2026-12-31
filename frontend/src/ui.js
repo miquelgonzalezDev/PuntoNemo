@@ -178,12 +178,15 @@ export function setupUI({
       select.append(el);
     };
     const named = (p) => [p.id, p.name];
+    const isGiant = (p) => p.category === 'gas-giant' || p.category === 'ice-giant';
     group('Ocean and subsurface worlds',
       planets.filter((p) => p.hasLiquid && !past.includes(p)).map(named));
     group('Earth through deep time',
       past.map((p) => [p.id, `${epochName(p)}, ${p.epochLabel}`]));
-    group('Proxy terrain worlds',
-      planets.filter((p) => !p.hasLiquid).map(named));
+    group('Rocky and icy worlds (proxy)',
+      planets.filter((p) => !p.hasLiquid && !isGiant(p)).map(named));
+    group('Gas and ice giants (cloud bands)',
+      planets.filter((p) => isGiant(p)).map(named));
     group('Bring your own', [
       [CUSTOM, SOURCE_LABELS[CUSTOM]],
       [EXOPLANET, SOURCE_LABELS[EXOPLANET]],
