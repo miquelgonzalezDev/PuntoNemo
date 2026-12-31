@@ -8,7 +8,7 @@
 //                   refresh so optimized textures & new catalogue worlds propagate.
 //   - /api/:        never cached in SW (live NASA search).
 
-const VERSION = 'nemo-v3';
+const VERSION = 'nemo-v4';
 const SHELL_CACHE   = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
