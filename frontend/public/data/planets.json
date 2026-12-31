@@ -9,7 +9,7 @@
       "mask": "/textures/earth_mask.png",
       "rotationPeriodH": 23.93,
       "axialTiltDeg": 23.44,
-      "description": "Our planet. Known Nemo Point at 48.88°S, 123.39°W, ~2688 km from any land.",
+      "description": "Our planet. Known Nemo Point at 48.88°S, 123.39°W, ~2,688 km from any land.",
       "category": "rocky-with-liquid",
       "hasLiquid": true,
       "epochMa": 0,
@@ -28,7 +28,7 @@
       "mask": "/textures/europa_mask.png",
       "rotationPeriodH": 85.2,
       "axialTiltDeg": 0.1,
-      "description": "Has a global subsurface ocean of liquid water under a crust of ice. The dark lineae (cracks) are where briny water from below seeps to the surface — we treat them as the 'ocean' equivalent for the algorithm.",
+      "description": "Harbors a global subsurface ocean beneath an icy shell. Dark lineae and chaos terrain (Voyager + Galileo mosaic) serve as the search region.",
       "category": "moon-with-liquid",
       "hasLiquid": true,
       "atmosphere": {
@@ -45,7 +45,7 @@
       "mask": "/textures/enceladus_mask.png",
       "rotationPeriodH": 32.9,
       "axialTiltDeg": 0.02,
-      "description": "Saturn's ice moon vents its global subsurface ocean through the four south-polar 'tiger stripes' (Damascus, Baghdad, Cairo, Alexandria sulci). Synthetic map with the real stripe geometry — the active fissures act as the 'ocean' for the algorithm.",
+      "description": "Saturn's ice moon vents its global subsurface ocean through south-polar 'tiger stripes' (Damascus, Baghdad, Cairo, Alexandria sulci). Real Cassini global color mosaic (PIA18435) — the blue-tinted south-polar sulci act as the search region.",
       "category": "moon-with-liquid",
       "hasLiquid": true,
       "atmosphere": {
@@ -62,7 +62,7 @@
       "mask": "/textures/titan_mask.png",
       "rotationPeriodH": 382.7,
       "axialTiltDeg": 26.73,
-      "description": "Only known body besides Earth with stable surface lakes — liquid methane / ethane, mostly concentrated near the north pole (Kraken, Ligeia, Punga maria).",
+      "description": "Only known body besides Earth with stable surface lakes — liquid methane and ethane clustered near the north pole (Kraken, Ligeia, Punga maria).",
       "category": "moon-with-liquid",
       "hasLiquid": true,
       "atmosphere": {
@@ -79,7 +79,7 @@
       "mask": "/textures/ganymede_mask.png",
       "rotationPeriodH": 171.71,
       "axialTiltDeg": 0.2,
-      "description": "Largest moon in the Solar System, harboring a global subsurface saltwater ocean beneath its icy crust. Bright grooved icy sulci act as the search area; ancient dark cratered regions (Galileo, Marius, Perrine, Nicholson, Barnard regios) form the boundary.",
+      "description": "Largest moon in the Solar System, holding a global subsurface saltwater ocean. Real NASA/USGS Voyager + Galileo mosaic: bright grooved icy sulci act as the search region; ancient dark regions (Galileo and Marius regios) form the boundary.",
       "category": "moon-with-liquid",
       "hasLiquid": true,
       "atmosphere": {
@@ -191,7 +191,7 @@
       "mask": "/textures/mars_mask.png",
       "rotationPeriodH": 24.62,
       "axialTiltDeg": 25.19,
-      "description": "No surface liquid — we use the MOLA hypsometric map: low-elevation plains as the search area, highlands and mountains as the boundary.",
+      "description": "No surface liquid — aligned NASA MOLA hypsometric mask: low-elevation basins (Vastitas Borealis, Hellas, Argyre) form the search area; highlands and volcanoes (Tharsis, Olympus Mons) form the boundary.",
       "category": "rocky",
       "hasLiquid": false,
       "atmosphere": {
@@ -208,7 +208,7 @@
       "mask": "/textures/moon_mask.png",
       "rotationPeriodH": 655.7,
       "axialTiltDeg": 6.68,
-      "description": "Lunar 'maria' (dark basaltic plains) act as the search area; bright highlands are the boundary.",
+      "description": "Lunar 'maria' (dark basaltic plains like Oceanus Procellarum and Mare Imbrium) act as the search area; bright highlands are the boundary.",
       "category": "rocky",
       "hasLiquid": false,
       "atmosphere": null
@@ -222,7 +222,7 @@
       "mask": "/textures/venus_mask.png",
       "rotationPeriodH": 5832.4,
       "axialTiltDeg": 177.36,
-      "description": "Hypothetical Venus: lowlands as basin, tesserae and volcanic plateaus as boundary.",
+      "description": "Radar-mapped Venus (Magellan): dark volcanic lowlands as the search basin; bright tesserae and highland plateaus (Ishtar, Aphrodite Terra) as the boundary.",
       "category": "rocky",
       "hasLiquid": false,
       "atmosphere": {
@@ -239,21 +239,35 @@
       "mask": "/textures/mercury_mask.png",
       "rotationPeriodH": 1407.5,
       "axialTiltDeg": 0.034,
-      "description": "Smooth impact plains as search area, cratered highlands as boundary.",
+      "description": "MESSENGER global mosaic: smooth low-reflectance plains and basins act as the search area; bright cratered highlands form the boundary.",
       "category": "rocky",
+      "hasLiquid": false,
+      "atmosphere": null
+    },
+    {
+      "id": "ceres",
+      "name": "Ceres",
+      "displayName": "Ceres (Dwarf planet)",
+      "radiusKm": 469.7,
+      "texture": "/textures/ceres.jpg",
+      "mask": "/textures/ceres_mask.png",
+      "rotationPeriodH": 9.07,
+      "axialTiltDeg": 4.0,
+      "description": "Largest object in the asteroid belt. Real NASA Dawn HAMO mosaic (PIA20354): darker smooth crater plains act as the search area; bright highlands and Occator salt faculae form the boundary.",
+      "category": "dwarf",
       "hasLiquid": false,
       "atmosphere": null
     },
     {
       "id": "pluto",
       "name": "Pluto",
-      "displayName": "Pluto",
+      "displayName": "Pluto (Dwarf planet)",
       "radiusKm": 1188.3,
       "texture": "/textures/pluto.jpg",
       "mask": "/textures/pluto_mask.png",
       "rotationPeriodH": 153.3,
       "axialTiltDeg": 122.53,
-      "description": "Sputnik Planitia (the 'heart') and other icy basins as search area. New Horizons (2015) only imaged one hemisphere well, so the south polar region is procedurally extended from Pluto's tonal palette.",
+      "description": "Bright smooth nitrogen-ice plains — led by Sputnik Planitia (the 'heart') — form the search area; dark Cthulhu Macula and cratered uplands form the boundary. Un-imaged south polar terrain is procedurally filled and locked as boundary.",
       "category": "dwarf",
       "hasLiquid": false,
       "atmosphere": {
@@ -270,7 +284,21 @@
       "mask": "/textures/io_mask.png",
       "rotationPeriodH": 42.46,
       "axialTiltDeg": 0.05,
-      "description": "The most volcanically active world in the Solar System. Vivid sulfur-yellow volcanic plains serve as the search area; dark active paterae, calderas (Loki, Pele, Prometheus, Tvashtar) and montane highlands form the boundary.",
+      "description": "Most volcanically active world in the Solar System. Real Galileo SSI color mosaic: bright sulfur-yellow plains act as the search area; dark volcanic paterae and red pyroclastic rings (Pele, Loki) form the boundary.",
+      "category": "moon",
+      "hasLiquid": false,
+      "atmosphere": null
+    },
+    {
+      "id": "callisto",
+      "name": "Callisto",
+      "displayName": "Callisto (Jupiter moon)",
+      "radiusKm": 2410.3,
+      "texture": "/textures/callisto.jpg",
+      "mask": "/textures/callisto_mask.png",
+      "rotationPeriodH": 400.54,
+      "axialTiltDeg": 0.19,
+      "description": "Outermost Galilean moon and the most heavily cratered body in the Solar System. Real NASA/USGS mosaic: dark ancient plains act as the search area; bright icy impact craters and multi-ring basins (Valhalla, Asgard) form the boundary.",
       "category": "moon",
       "hasLiquid": false,
       "atmosphere": null
@@ -284,12 +312,96 @@
       "mask": "/textures/triton_mask.png",
       "rotationPeriodH": 141.04,
       "axialTiltDeg": 156.88,
-      "description": "Neptune's retrograde captured Kuiper Belt moon. Smooth cryovolcanic icy-teal plains form the search area; the rose-cream south polar nitrogen frost cap (streaked by dark geyser plumes) and dimpled cantaloupe ridges form the boundary.",
+      "description": "Neptune's retrograde captured Kuiper Belt moon. Real Voyager 2 mosaic (un-imaged northern void filled and locked to boundary): smooth darker cryovolcanic plains act as the search area; the bright south polar nitrogen cap and cantaloupe ridges form the boundary.",
       "category": "moon",
       "hasLiquid": false,
       "atmosphere": {
         "color": "#b8d4ee",
         "intensity": 0.3
+      }
+    },
+    {
+      "id": "jupiter",
+      "name": "Jupiter",
+      "displayName": "Jupiter",
+      "radiusKm": 69911,
+      "texture": "/textures/jupiter.jpg",
+      "mask": "/textures/jupiter_mask.png",
+      "rotationPeriodH": 9.93,
+      "axialTiltDeg": 3.13,
+      "description": "Gas giant with no solid surface — cloud-band proxy: darker cyclonic belts act as the search area; bright anticyclonic zones and storms (including the Great Red Spot) form the boundary.",
+      "category": "gas-giant",
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#e8c49a",
+        "intensity": 0.52
+      }
+    },
+    {
+      "id": "saturn",
+      "name": "Saturn",
+      "displayName": "Saturn",
+      "radiusKm": 58232,
+      "texture": "/textures/saturn.jpg",
+      "mask": "/textures/saturn_mask.png",
+      "rotationPeriodH": 10.7,
+      "axialTiltDeg": 26.73,
+      "description": "Ringed gas giant with no solid surface — cloud-band proxy: darker atmospheric belts form the search area; bright equatorial and polar ammonia cloud zones form the boundary.",
+      "category": "gas-giant",
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#ebd7a4",
+        "intensity": 0.5
+      },
+      "rings": {
+        "innerRadius": 1.24,
+        "outerRadius": 2.32,
+        "colorA": "#dfd0b0",
+        "colorB": "#9a896e",
+        "tiltDeg": 26.73,
+        "opacity": 0.8
+      }
+    },
+    {
+      "id": "uranus",
+      "name": "Uranus",
+      "displayName": "Uranus",
+      "radiusKm": 25362,
+      "texture": "/textures/uranus.jpg",
+      "mask": "/textures/uranus_mask.png",
+      "rotationPeriodH": 17.24,
+      "axialTiltDeg": 97.77,
+      "description": "Sideways-tilted ice giant with faint dark rings and no solid surface — cloud-band proxy: deeper methane-blue bands act as the search area; brighter polar haze zones form the boundary.",
+      "category": "ice-giant",
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#8be4f0",
+        "intensity": 0.56
+      },
+      "rings": {
+        "innerRadius": 1.48,
+        "outerRadius": 1.92,
+        "colorA": "#9ec8dc",
+        "colorB": "#5e859c",
+        "tiltDeg": 82.2,
+        "opacity": 0.34
+      }
+    },
+    {
+      "id": "neptune",
+      "name": "Neptune",
+      "displayName": "Neptune",
+      "radiusKm": 24622,
+      "texture": "/textures/neptune.jpg",
+      "mask": "/textures/neptune_mask.png",
+      "rotationPeriodH": 16.11,
+      "axialTiltDeg": 28.32,
+      "description": "Outermost major planet with supersonic winds and no solid surface — cloud-band proxy: deep azure belts act as the search area; bright high-altitude methane cloud bands form the boundary.",
+      "category": "ice-giant",
+      "hasLiquid": false,
+      "atmosphere": {
+        "color": "#4b84ff",
+        "intensity": 0.62
       }
     }
   ]
